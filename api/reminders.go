@@ -125,7 +125,7 @@ func processBookingReminders(ctx context.Context, db *gorm.DB, delivery *resendD
 	sent := 0
 	for _, r := range pending {
 		s, ok := shopsBySlug[r.ShopSlug]
-		if !ok {
+		if !ok || !s.isPro() {
 			continue
 		}
 		var svc product

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/gestion")({
           return new Response("Datos inválidos", { status: 400, headers });
         }
         try {
-          const body = await readLimited(request, 32 * 1024);
+          const body = await readLimited(request, 512 * 1024);
           if (!body) {
             return new Response("Los datos exceden el tamaño permitido", { status: 413, headers });
           }

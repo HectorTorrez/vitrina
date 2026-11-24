@@ -65,7 +65,8 @@ export const Route = createFileRoute("/auth")({
 async function signup(form: URLSearchParams, request: Request, headers: Headers) {
   const shopName = (form.get("shopName") ?? "").trim().slice(0, 100);
   const shopSlug = (form.get("shopSlug") ?? "").trim().slice(0, 64);
-  const response = await authRequest("signup", request, { email: form.get("email") ?? "", shopName, shopSlug });
+  const template = (form.get("template") ?? "").trim().slice(0, 32);
+  const response = await authRequest("signup", request, { email: form.get("email") ?? "", shopName, shopSlug, template });
   const status =
     response?.status === 202 ? "enviado"
     : response?.status === 409 ? "ocupado"

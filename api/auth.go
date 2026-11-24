@@ -47,6 +47,7 @@ type shopSignup struct {
 	Seller      seller    `gorm:"foreignKey:SellerEmail;references:Email;constraint:OnDelete:CASCADE"`
 	Slug        string    `gorm:"not null"`
 	Name        string    `gorm:"not null"`
+	Template    string    `gorm:"not null;default:''"`
 	ExpiresAt   time.Time `gorm:"not null"`
 }
 
@@ -159,13 +160,14 @@ func authRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelivery) {
 
 	// Self-service sign-up: the shop is created only when the seller opens the emailed link.
 	mux.HandleFunc("POST /api/auth/signup", func(w http.ResponseWriter, r *http.Request) {
-		var input struct{ Email, ShopName, ShopSlug string }
+		var input struct{ Email, ShopName, ShopSlug, Template string }
 		if !readJSON(w, r, &input, 8192) {
 			return
 		}
 		email, valid := sellerEmail(input.Email)
 		name := strings.TrimSpace(input.ShopName)
-		if !valid || !validSlug(input.ShopSlug) || name == "" || utf8.RuneCountInString(name) > 100 {
+		tpl := strings.TrimSpace(input.Template)
+		if !valid || !validSlug(input.ShopSlug) || name == "" || utf8.RuneCountInString(name) > 100 || !validTemplate(tpl) {
 			http.Error(w, "Datos inválidos", http.StatusBadRequest)
 			return
 		}
@@ -182,8 +184,8 @@ func authRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelivery) {
 			}
 			return tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "seller_email"}},
-				DoUpdates: clause.AssignmentColumns([]string{"slug", "name", "expires_at"}),
-			}).Create(&shopSignup{SellerEmail: email, Slug: input.ShopSlug, Name: name, ExpiresAt: time.Now().Add(linkLifetime)}).Error
+				DoUpdates: clause.AssignmentColumns([]string{"slug", "name", "template", "expires_at"}),
+			}).Create(&shopSignup{SellerEmail: email, Slug: input.ShopSlug, Name: name, Template: tpl, ExpiresAt: time.Now().Add(linkLifetime)}).Error
 		})
 	})
 
@@ -273,12 +275,18 @@ func openSignupShop(tx *gorm.DB, email string, now time.Time) error {
 	if err := tx.Model(&shopMembership{}).Where("seller_email = ?", email).Count(&owned).Error; err != nil || owned > 0 {
 		return err
 	}
-	created := tx.Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&shop{Slug: pending.Slug, Name: pending.Name, Theme: "costa", Hours: []dayHours{}})
+	newShop := shop{Slug: pending.Slug, Name: pending.Name, Theme: "costa", Hours: []dayHours{}}
+	starterItems := applyShopTemplate(&newShop, pending.Template)
+	created := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&newShop)
 	if created.Error != nil || created.RowsAffected == 0 {
 		return created.Error
 	}
-	return tx.Create(&shopMembership{SellerEmail: email, ShopSlug: pending.Slug}).Error
+	if len(starterItems) > 0 {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&starterItems).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Create(&shopMembership{SellerEmail: email, ShopSlug: pending.Slug, Role: "owner"}).Error
 }
 
 func lookupSession(db *gorm.DB, r *http.Request) (sellerSession, error) {

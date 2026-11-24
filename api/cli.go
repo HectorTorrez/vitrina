@@ -45,6 +45,18 @@ func runCommand(db *gorm.DB, name string, args []string) error {
 			return err
 		}
 		return assignShop(db, email, args[1])
+	case "asignar-plan":
+		if len(args) != 2 || !validSlug(args[0]) || (args[1] != "free" && args[1] != "pro") {
+			return errors.New("uso: asignar-plan TIENDA free|pro")
+		}
+		res := db.Model(&shop{}).Where("slug = ?", args[0]).Update("plan", args[1])
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errors.New("tienda no encontrada")
+		}
+		return nil
 	case "reservar":
 		return reserveCommand(db, args)
 	default:
@@ -81,7 +93,7 @@ func assignShop(db *gorm.DB, email, slug string) error {
 		if err := ensureSeller(tx, email); err != nil {
 			return err
 		}
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&shopMembership{SellerEmail: email, ShopSlug: s.Slug}).Error
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&shopMembership{SellerEmail: email, ShopSlug: s.Slug, Role: "owner"}).Error
 	})
 }
 
