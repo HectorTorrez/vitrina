@@ -390,19 +390,23 @@ function ManageBookingPage() {
                 })}
               </div>
 
-              <div className="min-h-24" aria-busy={loadingSlots}>
+              <div className="h-52 overflow-y-auto overscroll-contain pr-1" aria-busy={loadingSlots}>
                 {slots === null && !slotError && (
                   <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                    {Array.from({ length: 10 }, (_, i) => <span key={i} className="h-9 animate-pulse rounded-xl bg-muted" />)}
+                    {Array.from({ length: 15 }, (_, i) => <span key={i} className="h-9 animate-pulse rounded-xl bg-muted" />)}
                   </div>
                 )}
-                {slotError && <p className="text-sm text-destructive">{slotError}</p>}
+                {slotError && (
+                  <div className="flex h-full items-center justify-center">
+                    <p className="text-center text-sm text-destructive">{slotError}</p>
+                  </div>
+                )}
                 {slots !== null && !slotError && (
-                  <div className={cn("transition-opacity duration-150", loadingSlots && "pointer-events-none opacity-45")}>
+                  <div className={cn("min-h-full transition-opacity duration-150", loadingSlots && "pointer-events-none opacity-45")}>
                     {slots.length === 0 ? (
-                      <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-sm text-muted-foreground">
+                      <div className="flex h-52 items-center justify-center rounded-xl bg-muted/60 px-4 text-center text-sm text-muted-foreground">
                         {en ? "No open slots on this day. Try another date." : "No hay horarios libres ese día. Probá otra fecha."}
-                      </p>
+                      </div>
                     ) : (
                       <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                         {slots.map((slot) => (
