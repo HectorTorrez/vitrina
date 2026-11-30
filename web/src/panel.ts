@@ -22,14 +22,46 @@ export interface Booking {
   editable: boolean;
 }
 
+export type MemberRole = "owner" | "editor" | "staff";
+
+export interface ShopMember {
+  email: string;
+  role: MemberRole;
+}
+
+export interface DailyStat {
+  date: string;
+  views: number;
+  clicks: number;
+  bookings: number;
+}
+
+export interface SourceStat {
+  source: string;
+  views: number;
+}
+
 export interface ShopAnalytics {
   views30d: number;
   productViews30d: number;
   whatsappClicks30d: number;
+  bookings30d?: number;
+  orders30d?: number;
+  conversionRate30d?: number;
+  prevViews30d?: number;
+  prevProductViews30d?: number;
+  prevWhatsappClicks30d?: number;
+  prevBookings30d?: number;
+  prevOrders30d?: number;
+  prevConversionRate30d?: number;
   topItems: { slug: string; views: number }[];
+  daily?: DailyStat[];
+  sources?: SourceStat[];
 }
 
 export type PanelShop = Omit<Shop, "origin"> & {
+  role: MemberRole;
+  members?: ShopMember[];
   bookings: Booking[];
   orders?: PanelOrder[];
   coupons?: ShopCoupon[];

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"unicode/utf8"
@@ -175,5 +176,70 @@ func reorderPanelItems(db *gorm.DB, shopSlug string, slugs []string) error {
 			}
 		}
 		return nil
+	})
+}
+
+const maxBulkImportItems = 200
+
+func importPanelItems(db *gorm.DB, shopSlug string, items []product) error {
+	if len(items) == 0 {
+		return validationError("Agregá al menos una ficha para importar")
+	}
+	if len(items) > maxBulkImportItems {
+		return validationError("Podés importar hasta 200 fichas a la vez")
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var existing []struct {
+			Slug     string
+			Position int
+		}
+		if err := tx.Model(&product{}).Select("slug, position").Where("shop_slug = ?", shopSlug).Find(&existing).Error; err != nil {
+			return err
+		}
+		usedSlugs := make(map[string]bool, len(existing)+len(items))
+		maxPos := 0
+		for _, row := range existing {
+			usedSlugs[row.Slug] = true
+			if row.Position > maxPos {
+				maxPos = row.Position
+			}
+		}
+		nextPos := ((maxPos / 10) + 1) * 10
+		prepared := make([]product, 0, len(items))
+		for i, raw := range items {
+			item := raw
+			item.ShopSlug = shopSlug
+			item.Artwork = ""
+			if item.Kind == "" {
+				item.Kind = "product"
+			}
+			if item.Kind == "service" && item.DurationMinutes == 0 {
+				item.DurationMinutes = 30
+			}
+			baseSlug := strings.ToLower(strings.TrimSpace(item.Slug))
+			if !validSlug(baseSlug) {
+				return validationError(fmt.Sprintf("Fila %d: indicá un enlace válido", i+1))
+			}
+			slug := baseSlug
+			for n := 2; usedSlugs[slug]; n++ {
+				suffix := fmt.Sprintf("-%d", n)
+				prefix := baseSlug
+				if len(prefix)+len(suffix) > 64 {
+					prefix = strings.TrimRight(prefix[:64-len(suffix)], "-")
+				}
+				slug = prefix + suffix
+			}
+			item.Slug = slug
+			usedSlugs[slug] = true
+			if item.Position == 0 {
+				item.Position = nextPos
+				nextPos += 10
+			}
+			if err := validatePanelItem(&item); err != nil {
+				return validationError(fmt.Sprintf("Fila %d (%s): %s", i+1, item.Name, err.Error()))
+			}
+			prepared = append(prepared, item)
+		}
+		return tx.Create(&prepared).Error
 	})
 }

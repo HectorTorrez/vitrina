@@ -7,6 +7,7 @@ import {
   authButton, authGhostButton, authInput, EmailField, emailError, MailIcon,
 } from "../AuthLayout";
 import { useShopSlugField, type ShopSlugStatus } from "../shopSlug";
+import { SHOP_TEMPLATES, type ShopTemplateKey } from "../templates";
 import { useI18n } from "../i18n";
 import { cn } from "@/lib/utils";
 
@@ -36,10 +37,12 @@ export const Route = createFileRoute("/registrarse")({
 
 function Signup() {
   const { estado, nombre, enlace } = Route.useSearch();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const en = locale === "en";
   const steps = [t("auth.signup.step1"), t("auth.signup.step2")];
   const [step, setStep] = useState(0);
   const [name, setName] = useState(nombre ?? "");
+  const [template, setTemplate] = useState<ShopTemplateKey>("");
   const link = useShopSlugField(enlace);
   const [email, setEmail] = useState("");
   const [showErrors, setShowErrors] = useState(false);
@@ -97,6 +100,7 @@ function Signup() {
         }}
       >
         <input type="hidden" name="action" value="signup" />
+        <input type="hidden" name="template" value={template} />
         <div className={cn("grid gap-5", step !== 0 && "hidden")}>
           <AuthField label={t("auth.signup.shopName")} htmlFor="shopName" error={showErrors ? nameError : null}>
             <input
@@ -151,6 +155,34 @@ function Signup() {
               ))}
             </div>
           )}
+          <div className="grid gap-2">
+            <span className="text-[13px] font-medium text-[#111]">
+              {en ? "Starter template (optional)" : "Plantilla inicial (opcional)"}
+            </span>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {SHOP_TEMPLATES.map((tpl) => {
+                const copy = en ? tpl.en : tpl.es;
+                const active = template === tpl.key;
+                return (
+                  <button
+                    key={tpl.key || "blank"}
+                    type="button"
+                    onClick={() => setTemplate(tpl.key)}
+                    className={cn(
+                      "grid gap-0.5 rounded-xl border p-2.5 text-left transition",
+                      active ? "border-[#111] bg-neutral-50 ring-2 ring-[#111]/10" : "border-border bg-white hover:border-neutral-400",
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#111]">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tpl.swatch }} />
+                      <span className="truncate">{copy.name}</span>
+                    </span>
+                    <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{copy.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <button type="submit" className={authButton} disabled={link.status === "checking" && !link.error}>
             {t("common.continue")} <ArrowRight className="size-4" />
           </button>

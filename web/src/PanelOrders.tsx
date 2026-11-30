@@ -36,6 +36,7 @@ export function PanelOrders({ shop }: { shop: PanelShop }) {
   const currency = shop.currency || "USD";
   const orders = shop.orders ?? [];
   const coupons = shop.coupons ?? [];
+  const canManageCoupons = shop.role !== "staff";
 
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<StatusFilter>("all");
@@ -91,18 +92,20 @@ export function PanelOrders({ shop }: { shop: PanelShop }) {
             {en ? "Orders" : "Pedidos"}
             <span className="opacity-70">{orders.length}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setTab("coupons")}
-            className={cn(
-              "inline-flex h-8 items-center gap-2 rounded-full px-4 text-sm font-medium transition",
-              tab === "coupons" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Tag className="size-3.5" />
-            {en ? "Coupons" : "Cupones"}
-            <span className="opacity-70">{coupons.length}</span>
-          </button>
+          {canManageCoupons && (
+            <button
+              type="button"
+              onClick={() => setTab("coupons")}
+              className={cn(
+                "inline-flex h-8 items-center gap-2 rounded-full px-4 text-sm font-medium transition",
+                tab === "coupons" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Tag className="size-3.5" />
+              {en ? "Coupons" : "Cupones"}
+              <span className="opacity-70">{coupons.length}</span>
+            </button>
+          )}
         </div>
       </div>
 

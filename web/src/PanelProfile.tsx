@@ -10,6 +10,7 @@ import { useI18n } from "./i18n";
 import type { PanelShop, Profile } from "./panel";
 import { AffixInput, Field, FormSection, FormSelect, SaveBar, Stepper, usePanelAction } from "./PanelForm";
 import { useShopSlugField, type ShopSlugStatus } from "./shopSlug";
+import { SHOP_TEMPLATES, type ShopTemplateKey } from "./templates";
 import { StorefrontPreview } from "./store/StorefrontPreview";
 import { emailError } from "./AuthLayout";
 import { PanelImageUpload } from "./PanelImageUpload";
@@ -66,6 +67,7 @@ interface ProfileDraft {
   locale: "" | "es" | "en";
   timezone: string;
   currency: string;
+  hideBranding: boolean;
   style: ShopStyle;
   delivery: {
     pickupEnabled: boolean;
@@ -106,6 +108,7 @@ function toDraft(profile?: Profile): ProfileDraft {
     locale: profile?.locale ?? "",
     timezone: profile?.timezone || "America/El_Salvador",
     currency: profile?.currency || "USD",
+    hideBranding: Boolean(profile?.hideBranding),
     style: {
       font: profile?.style?.font ?? "",
       bgColor: profile?.style?.bgColor ?? "",
@@ -198,6 +201,7 @@ function fromDraft(draft: ProfileDraft): Profile {
     locale: draft.locale,
     timezone: draft.timezone,
     currency: draft.currency,
+    hideBranding: draft.hideBranding,
     style: {
       ...draft.style,
       announcement: (draft.style.announcement ?? "").trim(),
@@ -645,6 +649,26 @@ function AppearanceFields({ draft, set, setUploading }: {
             onChange={(e) => setStyle({ announcement: e.target.value })}
           />
         </Field>
+      </AppearanceGroup>
+
+      <AppearanceGroup
+        title={en ? "Storefront branding" : "Marca en el pie de tienda"}
+        text={en ? "Remove the 'Made with Vitrina' badge from your public storefront footer." : "Quitá el sello «Hecho con vitrina» del pie de tu tienda pública."}
+      >
+        <div className="flex items-center justify-between gap-4 rounded-xl border bg-muted/30 px-4 py-3">
+          <div className="grid gap-0.5">
+            <span className="text-sm font-medium">
+              {en ? "Hide Vitrina branding" : "Quitar marca de Vitrina"}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {en ? "Only your shop name will appear in the storefront footer." : "Solo se mostrará el nombre de tu tienda en el pie."}
+            </span>
+          </div>
+          <Switch
+            checked={draft.hideBranding}
+            onCheckedChange={(hideBranding) => set({ hideBranding })}
+          />
+        </div>
       </AppearanceGroup>
 
       <AppearanceGroup title={t("profile.images")} text={t("profile.imagesDesc")}>
@@ -1118,10 +1142,11 @@ function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[
   const en = locale === "en";
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState("");
+  const maxStaff = 20;
 
   const add = () => {
     const trimmed = newName.trim();
-    if (!trimmed || staff.length >= 20) return;
+    if (!trimmed || staff.length >= maxStaff) return;
     onChange([...staff, { id: slugifyStaff(trimmed, staff), name: trimmed, role: newRole.trim(), active: true, serviceSlugs: [] }]);
     setNewName("");
     setNewRole("");
@@ -1138,15 +1163,17 @@ function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[
   return (
     <div className="mt-4 grid gap-3 border-t pt-4">
       <div className="grid gap-0.5">
-        <span className="text-sm font-medium">{en ? "Specialists / Stations" : "Especialistas / Estaciones"}</span>
+        <span className="text-sm font-medium">
+          {en ? "Specialists / Stations" : "Especialistas / Estaciones"}
+        </span>
         <span className="text-xs text-muted-foreground">
           {en ? "Optional. Add stylists, barbers, or booths so each has an independent agenda." : "Opcional. Agregá personas o cabinas para llevar agendas independientes por especialista."}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={en ? "Name (e.g. Ana)" : "Nombre (ej. Ana o Silla 1)"} maxLength={80} className="h-9 flex-1 min-w-36" />
-        <Input value={newRole} onChange={(e) => setNewRole(e.target.value)} placeholder={en ? "Role (optional)" : "Rol (opcional)"} maxLength={60} className="h-9 w-40" />
-        <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={!newName.trim() || staff.length >= 20} onClick={add}>
+        <Input value={newName} onChange={(e) => setNewName(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Name (e.g. Ana)" : "Nombre (ej. Ana o Silla 1)"} maxLength={80} className="h-9 flex-1 min-w-36" />
+        <Input value={newRole} onChange={(e) => setNewRole(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Role (optional)" : "Rol (opcional)"} maxLength={60} className="h-9 w-40" />
+        <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={!newName.trim() || staff.length >= maxStaff} onClick={add}>
           <Plus className="size-3.5" /> {en ? "Add" : "Agregar"}
         </Button>
       </div>
@@ -1415,7 +1442,10 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
 const wizardSteps = ["Tu tienda", "Apariencia", "Contacto"];
 
 export function CreateShopWizard({ operator }: { operator: boolean }) {
+  const { locale } = useI18n();
+  const en = locale === "en";
   const [step, setStep] = useState(0);
+  const [template, setTemplate] = useState<ShopTemplateKey>("");
   const [draft, setDraft] = useState(() => ({ ...toDraft(), booking: false }));
   const link = useShopSlugField();
   const [email, setEmail] = useState("");
@@ -1445,9 +1475,10 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
       return;
     }
     const ok = await run({
-      action: "crear-tienda", shopSlug: link.slug, profile: fromDraft(draft), ...(operator ? { email: email.trim() } : {}),
+      action: "crear-tienda", shopSlug: link.slug, template, profile: fromDraft(draft), ...(operator ? { email: email.trim() } : {}),
     }, operator ? "Tienda creada y vendedor habilitado" : "¡Tu tienda está lista!");
     if (ok && operator) {
+      setTemplate("");
       setDraft({ ...toDraft(), booking: false });
       link.reset();
       setEmail("");
@@ -1464,6 +1495,34 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
         />
         {step === 0 && (
           <FormSection title="Datos de la tienda" text="Podés cambiar el nombre y la descripción cuando quieras. El enlace es definitivo.">
+            <Field label={en ? "Industry template" : "Plantilla por rubro"} optional hint={en ? "Preloads sample products/services and matching theme." : "Carga fichas de ejemplo y un tema acorde a tu negocio."}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {SHOP_TEMPLATES.map((tpl) => {
+                  const copy = en ? tpl.en : tpl.es;
+                  const active = template === tpl.key;
+                  return (
+                    <button
+                      key={tpl.key || "blank"}
+                      type="button"
+                      onClick={() => {
+                        setTemplate(tpl.key);
+                        set({ theme: tpl.theme });
+                      }}
+                      className={cn(
+                        "grid gap-0.5 rounded-xl border p-3 text-left transition",
+                        active ? "border-primary bg-accent/50 ring-2 ring-primary/15" : "bg-card hover:border-foreground/30",
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs font-semibold">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tpl.swatch }} />
+                        <span className="truncate">{copy.name}</span>
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">{copy.summary}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
             <Field label="Nombre de la tienda" error={visible.name} counter={{ value: draft.name.length, max: 100 }}>
               <Input
                 value={draft.name} maxLength={100} placeholder="Luna Uñas" className="h-10" autoFocus

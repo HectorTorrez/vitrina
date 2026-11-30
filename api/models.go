@@ -160,11 +160,12 @@ type shop struct {
 	Locale         string         `json:"locale" gorm:"not null;default:''"`
 	Timezone       string         `json:"timezone" gorm:"not null;default:'America/El_Salvador'"`
 	Currency       string         `json:"currency" gorm:"not null;default:'USD'"`
+	HideBranding   bool           `json:"hideBranding" gorm:"not null;default:false"`
 	Style          shopStyle      `json:"style" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
 	Delivery       deliveryConfig `json:"delivery" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
 	PaymentMethods []string       `json:"paymentMethods" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
 	Policies       shopPolicies   `json:"policies" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
-	FAQs           []shopFAQ      `json:"faqs" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
+	FAQs           []shopFAQ      `json:"faqs" gorm:"column:faqs;serializer:json;type:jsonb;not null;default:'[]'"`
 	LogoURL        string         `json:"logoUrl"`
 	BackgroundURL  string         `json:"backgroundUrl"`
 	Instagram      string         `json:"instagram"`

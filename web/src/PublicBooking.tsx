@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CalendarDays, CalendarPlus, Check, Copy, Download, ExternalLink, Loader2, UserRound } from "lucide-react";
@@ -83,9 +83,12 @@ export function PublicBooking({
   const loadingSlots = slotsQuery.isPending;
   const slotError = slotsQuery.isError ? t("booking.errLoad") : (slotsQuery.data?.error ?? "");
 
-  // Clear selected time when switching date/staff or when a live update removes the chosen slot.
+  const slotsScrollRef = useRef<HTMLDivElement>(null);
+
+  // Clear selected time and reset scroll when switching date/staff.
   useEffect(() => {
     setTime("");
+    slotsScrollRef.current?.scrollTo({ top: 0 });
   }, [shop, service.slug, date, staffId]);
 
   useEffect(() => {
@@ -306,45 +309,53 @@ export function PublicBooking({
         })}
       </div>
 
-      <div className="grid min-h-36 content-start gap-3" aria-live="polite" aria-busy={loadingSlots}>
+      <div className="grid gap-3" aria-live="polite" aria-busy={loadingSlots}>
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium capitalize">{formatLocal(date, false, locale)}</p>
           {loadingSlots && slots !== null && (
             <Loader2 className="size-3.5 animate-spin text-store-muted" aria-hidden="true" />
           )}
         </div>
-        {slots === null && !slotError && (
-          <div className="grid grid-cols-4 gap-2 @lg:grid-cols-5">
-            {Array.from({ length: 10 }, (_, i) => <span key={i} className="h-10 animate-pulse rounded-xl bg-store-soft" />)}
-          </div>
-        )}
-        {slotError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{slotError}</p>}
-        {slots !== null && !slotError && (
-          <div className={cn("grid gap-3 transition-opacity duration-150", loadingSlots && "pointer-events-none opacity-45")}>
-            {slots.length === 0 ? (
-              <p className="rounded-xl bg-store-soft px-4 py-3 text-sm">{t("booking.noSlots")}</p>
-            ) : (
-              groupSlots(slots, t).map((group) => (
-                <div key={group.label} className="grid gap-2">
-                  <p className="text-xs font-medium tracking-wide text-store-muted uppercase">{group.label}</p>
-                  <div className="grid grid-cols-4 gap-2 @lg:grid-cols-5">
-                    {group.items.map((slot) => (
-                      <button
-                        key={slot} type="button" aria-pressed={time === slot} onClick={() => setTime(slot)}
-                        className={cn(
-                          "h-10 rounded-xl border font-mono text-sm transition",
-                          time === slot ? "border-store-ink bg-store-ink text-store-bg" : "border-store-rule hover:border-store-ink",
-                        )}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
+        <div ref={slotsScrollRef} className="h-72 overflow-y-auto overscroll-contain pr-1">
+          {slots === null && !slotError && (
+            <div className="grid grid-cols-4 gap-2 @lg:grid-cols-5">
+              {Array.from({ length: 15 }, (_, i) => <span key={i} className="h-10 animate-pulse rounded-xl bg-store-soft" />)}
+            </div>
+          )}
+          {slotError && (
+            <div className="flex h-full items-center justify-center">
+              <p role="alert" className="w-full rounded-xl bg-red-50 px-4 py-3 text-center text-sm text-red-700">{slotError}</p>
+            </div>
+          )}
+          {slots !== null && !slotError && (
+            <div className={cn("grid min-h-full content-start gap-3 transition-opacity duration-150", loadingSlots && "pointer-events-none opacity-45")}>
+              {slots.length === 0 ? (
+                <div className="flex h-72 items-center justify-center rounded-xl bg-store-soft px-4 text-center text-sm text-store-muted">
+                  {t("booking.noSlots")}
                 </div>
-              ))
-            )}
-          </div>
-        )}
+              ) : (
+                groupSlots(slots, t).map((group) => (
+                  <div key={group.label} className="grid gap-2">
+                    <p className="text-xs font-medium tracking-wide text-store-muted uppercase">{group.label}</p>
+                    <div className="grid grid-cols-4 gap-2 @lg:grid-cols-5">
+                      {group.items.map((slot) => (
+                        <button
+                          key={slot} type="button" aria-pressed={time === slot} onClick={() => setTime(slot)}
+                          className={cn(
+                            "h-10 rounded-xl border font-mono text-sm transition",
+                            time === slot ? "border-store-ink bg-store-ink text-store-bg" : "border-store-rule hover:border-store-ink",
+                          )}
+                        >
+                          {slot}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {time && (

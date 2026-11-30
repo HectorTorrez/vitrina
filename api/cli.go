@@ -81,7 +81,7 @@ func assignShop(db *gorm.DB, email, slug string) error {
 		if err := ensureSeller(tx, email); err != nil {
 			return err
 		}
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&shopMembership{SellerEmail: email, ShopSlug: s.Slug}).Error
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&shopMembership{SellerEmail: email, ShopSlug: s.Slug, Role: "owner"}).Error
 	})
 }
 

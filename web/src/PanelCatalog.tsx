@@ -1,11 +1,12 @@
 import { useState } from "react";
 import {
-  ArrowDown, ArrowUp, Clock, CopyPlus, ExternalLink, Eye, EyeOff, GripVertical, ImageIcon, Layers, MoreHorizontal, Package,
+  ArrowDown, ArrowUp, Clock, CopyPlus, ExternalLink, Eye, EyeOff, FileSpreadsheet, GripVertical, ImageIcon, Layers, MoreHorizontal, Package,
   Pencil, Plus, Search, Sparkles, Trash2,
 } from "lucide-react";
 import { hasSurcharges, price, type Product } from "./catalog";
 import { useI18n } from "./i18n";
 import type { PanelShop } from "./panel";
+import { PanelCatalogImport } from "./PanelCatalogImport";
 import { SectionHead, usePanelAction } from "./PanelForm";
 import { ItemEditor, nextPosition } from "./PanelItemEditor";
 import { StoryCardSheet } from "./StoryCardSheet";
@@ -28,6 +29,7 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
   const { locale, t } = useI18n();
   const products = shop.products;
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [storyItem, setStoryItem] = useState<Product | null>(null);
@@ -77,7 +79,16 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
       <SectionHead
         label={t("panel.nav.catalog")} title={t("catalog.title")}
         text={t("catalog.text")}
-        action={<Button size="lg" className="rounded-full px-5" onClick={() => setCreating(true)}><Plus /> {t("catalog.newItem")}</Button>}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="lg" className="rounded-full px-4" onClick={() => setImporting(true)}>
+              <FileSpreadsheet /> {locale === "en" ? "Import CSV" : "Importar CSV"}
+            </Button>
+            <Button size="lg" className="rounded-full px-5" onClick={() => setCreating(true)}>
+              <Plus /> {t("catalog.newItem")}
+            </Button>
+          </div>
+        )}
       />
 
       {products.length > 0 && (
@@ -110,7 +121,12 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
             <p className="font-display text-xl font-semibold">{t("catalog.emptyTitle")}</p>
             <p className="max-w-sm text-muted-foreground">{t("catalog.emptyDesc")}</p>
           </div>
-          <Button size="lg" className="rounded-full px-6" onClick={() => setCreating(true)}><Plus /> {t("catalog.createFirst")}</Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="lg" className="rounded-full px-6" onClick={() => setCreating(true)}><Plus /> {t("catalog.createFirst")}</Button>
+            <Button variant="outline" size="lg" className="rounded-full px-5" onClick={() => setImporting(true)}>
+              <FileSpreadsheet /> {locale === "en" ? "Import CSV" : "Importar CSV"}
+            </Button>
+          </div>
         </div>
       ) : visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed bg-card p-10 text-center text-muted-foreground">{t("catalog.noMatch")}</p>
@@ -235,6 +251,7 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
       )}
 
       <ItemEditor shop={shop} open={creating} onOpenChange={setCreating} />
+      <PanelCatalogImport shop={shop} open={importing} onOpenChange={setImporting} />
       {editingItem && (
         <ItemEditor key={editingItem.slug} shop={shop} item={editingItem} open onOpenChange={(open) => !open && setEditing(null)} />
       )}

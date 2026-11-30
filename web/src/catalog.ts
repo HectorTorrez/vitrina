@@ -96,6 +96,7 @@ export interface Shop {
   locale?: "" | "es" | "en";
   timezone?: string;
   currency?: string;
+  hideBranding?: boolean;
   style?: ShopStyle;
   delivery?: DeliveryConfig;
   paymentMethods?: string[];
