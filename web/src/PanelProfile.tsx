@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Crown, Loader2, Plus, Sparkles, X } from "lucide-react";
 import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
 import { PhoneCountrySelect } from "./PhoneCountrySelect";
 import phoneLabelsEs from "react-phone-number-input/locale/es";
@@ -15,6 +15,7 @@ import { StorefrontPreview } from "./store/StorefrontPreview";
 import { emailError } from "./AuthLayout";
 import { PanelImageUpload } from "./PanelImageUpload";
 import { contrastRatio, fontChoices, getTheme, themes } from "./themes";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -99,6 +100,7 @@ type ProfileErrors = Partial<Record<"name" | "description" | "instagram" | "tikt
 
 function toDraft(profile?: Profile): ProfileDraft {
   const hours = profile?.hours ?? [];
+  const isPro = profile?.plan === "pro";
   return {
     name: profile?.name ?? "",
     description: profile?.description ?? "",
@@ -108,7 +110,7 @@ function toDraft(profile?: Profile): ProfileDraft {
     locale: profile?.locale ?? "",
     timezone: profile?.timezone || "America/El_Salvador",
     currency: profile?.currency || "USD",
-    hideBranding: Boolean(profile?.hideBranding),
+    hideBranding: isPro && Boolean(profile?.hideBranding),
     style: {
       font: profile?.style?.font ?? "",
       bgColor: profile?.style?.bgColor ?? "",
@@ -164,8 +166,8 @@ function toDraft(profile?: Profile): ProfileDraft {
       leadTimeMinutes: profile?.bookingConfig?.leadTimeMinutes ?? 60,
       horizonDays: profile?.bookingConfig?.horizonDays ?? 60,
       cancelNoticeHours: profile?.bookingConfig?.cancelNoticeHours ?? 2,
-      reminderHoursBefore: profile?.bookingConfig?.reminderHoursBefore ?? 24,
-      reminder2HoursBefore: profile?.bookingConfig?.reminder2HoursBefore ?? 0,
+      reminderHoursBefore: isPro ? (profile?.bookingConfig?.reminderHoursBefore ?? 24) : 0,
+      reminder2HoursBefore: isPro ? (profile?.bookingConfig?.reminder2HoursBefore ?? 0) : 0,
     },
     staff: (profile?.staff ?? []).map((m) => ({
       ...m,
@@ -472,8 +474,8 @@ function PillGroup<T extends string>({ value, onChange, options, label }: {
   );
 }
 
-function AppearanceFields({ draft, set, setUploading }: {
-  draft: ProfileDraft; set: SetDraft; setUploading: (busy: boolean) => void;
+function AppearanceFields({ draft, set, setUploading, isPro = false }: {
+  draft: ProfileDraft; set: SetDraft; setUploading: (busy: boolean) => void; isPro?: boolean;
 }) {
   const { locale, t } = useI18n();
   const en = locale === "en";
@@ -657,15 +659,21 @@ function AppearanceFields({ draft, set, setUploading }: {
       >
         <div className="flex items-center justify-between gap-4 rounded-xl border bg-muted/30 px-4 py-3">
           <div className="grid gap-0.5">
-            <span className="text-sm font-medium">
+            <span className="flex items-center gap-2 text-sm font-medium">
               {en ? "Hide Vitrina branding" : "Quitar marca de Vitrina"}
+              <Badge variant="outline" className="gap-1 border-brand/50 bg-brand/15 text-[11px] text-brand-ink">
+                <Crown className="size-3" /> Pro
+              </Badge>
             </span>
             <span className="text-xs text-muted-foreground">
-              {en ? "Only your shop name will appear in the storefront footer." : "Solo se mostrará el nombre de tu tienda en el pie."}
+              {isPro
+                ? (en ? "Only your shop name will appear in the storefront footer." : "Solo se mostrará el nombre de tu tienda en el pie.")
+                : (en ? "Available on the Pro plan." : "Disponible en el plan Pro.")}
             </span>
           </div>
           <Switch
-            checked={draft.hideBranding}
+            checked={isPro && draft.hideBranding}
+            disabled={!isPro}
             onCheckedChange={(hideBranding) => set({ hideBranding })}
           />
         </div>
@@ -931,7 +939,7 @@ function CommerceFields({ draft, set }: { draft: ProfileDraft; set: SetDraft }) 
   );
 }
 
-function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraft; set: SetDraft; errors: ProfileErrors; services?: Product[] }) {
+function HoursEditor({ draft, set, errors, services = [], isPro = false }: { draft: ProfileDraft; set: SetDraft; errors: ProfileErrors; services?: Product[]; isPro?: boolean }) {
   const { locale, t } = useI18n();
   const en = locale === "en";
   const weekdays = weekdaysByLocale[locale];
@@ -1014,8 +1022,8 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
             </div>
           ))}
           {errors.hours && <p className="text-sm font-medium text-destructive">{errors.hours}</p>}
-          <BookingConfigEditor config={draft.bookingConfig} onChange={(bookingConfig) => set({ bookingConfig })} />
-          <StaffEditor staff={draft.staff} services={services} error={errors.staff} onChange={(staff) => set({ staff })} />
+          <BookingConfigEditor config={draft.bookingConfig} isPro={isPro} onChange={(bookingConfig) => set({ bookingConfig })} />
+          <StaffEditor staff={draft.staff} services={services} isPro={isPro} error={errors.staff} onChange={(staff) => set({ staff })} />
           <BlockedDatesEditor dates={draft.blockedDates} onChange={(blockedDates) => set({ blockedDates })} />
         </div>
       )}
@@ -1023,7 +1031,7 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
   );
 }
 
-function BookingConfigEditor({ config, onChange }: { config: BookingConfig; onChange: (next: BookingConfig) => void }) {
+function BookingConfigEditor({ config, isPro = false, onChange }: { config: BookingConfig; isPro?: boolean; onChange: (next: BookingConfig) => void }) {
   const { locale } = useI18n();
   const en = locale === "en";
   const patch = (p: Partial<BookingConfig>) => onChange({ ...config, ...p });
@@ -1097,9 +1105,10 @@ function BookingConfigEditor({ config, onChange }: { config: BookingConfig; onCh
             ]}
           />
         </Field>
-        <Field label={en ? "1st email reminder" : "1.er recordatorio por correo"}>
+        <Field label={en ? "1st email reminder (Pro)" : "1.er recordatorio por correo (Pro)"} hint={!isPro ? (en ? "Upgrade to Pro to send automatic reminders." : "Activá Pro para enviar recordatorios automáticos.") : undefined}>
           <FormSelect
-            value={String(config.reminderHoursBefore ?? 24)}
+            value={String(isPro ? (config.reminderHoursBefore ?? 24) : 0)}
+            disabled={!isPro}
             onValueChange={(v) => patch({ reminderHoursBefore: Number(v) })}
             options={[
               { value: "0", label: en ? "Off" : "Desactivado" },
@@ -1110,9 +1119,10 @@ function BookingConfigEditor({ config, onChange }: { config: BookingConfig; onCh
             ]}
           />
         </Field>
-        <Field label={en ? "2nd email reminder" : "2.º recordatorio por correo"}>
+        <Field label={en ? "2nd email reminder (Pro)" : "2.º recordatorio por correo (Pro)"}>
           <FormSelect
-            value={String(config.reminder2HoursBefore ?? 0)}
+            value={String(isPro ? (config.reminder2HoursBefore ?? 0) : 0)}
+            disabled={!isPro}
             onValueChange={(v) => patch({ reminder2HoursBefore: Number(v) })}
             options={[
               { value: "0", label: en ? "Off" : "Desactivado" },
@@ -1137,12 +1147,12 @@ function slugifyStaff(name: string, existing: StaffMember[]) {
   return candidate;
 }
 
-function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[]; services: Product[]; error?: string; onChange: (next: StaffMember[]) => void }) {
+function StaffEditor({ staff, services, isPro = false, error, onChange }: { staff: StaffMember[]; services: Product[]; isPro?: boolean; error?: string; onChange: (next: StaffMember[]) => void }) {
   const { locale } = useI18n();
   const en = locale === "en";
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState("");
-  const maxStaff = 20;
+  const maxStaff = isPro ? 20 : 1;
 
   const add = () => {
     const trimmed = newName.trim();
@@ -1163,11 +1173,18 @@ function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[
   return (
     <div className="mt-4 grid gap-3 border-t pt-4">
       <div className="grid gap-0.5">
-        <span className="text-sm font-medium">
+        <span className="flex items-center gap-2 text-sm font-medium">
           {en ? "Specialists / Stations" : "Especialistas / Estaciones"}
+          {!isPro && (
+            <Badge variant="outline" className="gap-1 border-brand/50 bg-brand/15 text-[11px] text-brand-ink">
+              <Crown className="size-3" /> {en ? "Multi-staff: Pro" : "Múltiples: Pro"}
+            </Badge>
+          )}
         </span>
         <span className="text-xs text-muted-foreground">
-          {en ? "Optional. Add stylists, barbers, or booths so each has an independent agenda." : "Opcional. Agregá personas o cabinas para llevar agendas independientes por especialista."}
+          {isPro
+            ? (en ? "Optional. Add stylists, barbers, or booths so each has an independent agenda." : "Opcional. Agregá personas o cabinas para llevar agendas independientes por especialista.")
+            : (en ? "Free plan supports 1 specialist. Upgrade to Pro to add multiple specialists." : "El plan Gratis permite 1 especialista. Pasate a Pro para agregar múltiples especialistas.")}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -1416,7 +1433,7 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
           <IdentityFields draft={draft} set={set} errors={visibleErrors} />
         </FormSection>
         <FormSection title="Apariencia">
-          <AppearanceFields draft={draft} set={set} setUploading={setUploading} />
+          <AppearanceFields draft={draft} set={set} setUploading={setUploading} isPro={shop.plan === "pro"} />
         </FormSection>
         <FormSection title="Contacto y redes" text="Aparecen como botones en tu tienda.">
           <ContactFields draft={draft} set={set} errors={visibleErrors} />
@@ -1428,7 +1445,7 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
           <PoliciesAndFaqsFields draft={draft} set={set} errors={visibleErrors} />
         </FormSection>
         <FormSection title="Reservas en línea">
-          <HoursEditor draft={draft} set={set} errors={visibleErrors} services={shop.products.filter((p) => p.kind === "service")} />
+          <HoursEditor draft={draft} set={set} errors={visibleErrors} services={shop.products.filter((p) => p.kind === "service")} isPro={shop.plan === "pro"} />
         </FormSection>
         <SaveBar dirty={dirty || pending} pending={pending} onDiscard={() => { setDraft(initial); setShowErrors(false); }} />
       </fieldset>

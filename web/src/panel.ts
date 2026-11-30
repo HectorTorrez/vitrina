@@ -57,6 +57,7 @@ export interface ShopAnalytics {
   topItems: { slug: string; views: number }[];
   daily?: DailyStat[];
   sources?: SourceStat[];
+  advancedLocked?: boolean;
 }
 
 export type PanelShop = Omit<Shop, "origin"> & {
@@ -64,6 +65,8 @@ export type PanelShop = Omit<Shop, "origin"> & {
   members?: ShopMember[];
   bookings: Booking[];
   orders?: PanelOrder[];
+  ordersTotalCount?: number;
+  ordersLimited?: boolean;
   coupons?: ShopCoupon[];
   analytics?: ShopAnalytics;
 };

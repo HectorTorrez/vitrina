@@ -40,7 +40,7 @@ export function StoreLayout({ shop, slug, children }: { shop: Shop; slug: string
         <main className="mx-auto w-[min(100%-32px,1120px)] flex-1 pb-16">{children}</main>
         <footer className="border-t border-store-rule">
           <div className="mx-auto flex w-[min(100%-32px,1120px)] flex-wrap items-center justify-between gap-3 py-6 text-sm text-store-muted">
-            {shop.hideBranding ? (
+            {shop.plan === "pro" && shop.hideBranding ? (
               <span className="font-medium text-store-ink">{shop.name}</span>
             ) : (
               <span>{t("store.madeWith")} <Link to="/" className="font-display font-bold tracking-tight text-store-ink">vitrina</Link></span>

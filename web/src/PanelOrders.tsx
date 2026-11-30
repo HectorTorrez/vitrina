@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Check, CheckCircle2, CreditCard, Loader2, MapPin, PackageCheck, Plus, ShoppingBag, Store, Tag, Trash2, Truck, XCircle } from "lucide-react";
+import { Check, CheckCircle2, CreditCard, Crown, Loader2, MapPin, PackageCheck, Plus, ShoppingBag, Store, Tag, Trash2, Truck, XCircle } from "lucide-react";
 import { paymentMethodLabel, price } from "./catalog";
 import { useI18n } from "./i18n";
 import type { OrderStatus, PanelOrder, ShopCoupon } from "./orders";
@@ -30,7 +30,7 @@ function statusMeta(status: OrderStatus, en: boolean) {
   }
 }
 
-export function PanelOrders({ shop }: { shop: PanelShop }) {
+export function PanelOrders({ shop, onUpgrade }: { shop: PanelShop; onUpgrade?: () => void }) {
   const { locale } = useI18n();
   const en = locale === "en";
   const currency = shop.currency || "USD";
@@ -108,6 +108,24 @@ export function PanelOrders({ shop }: { shop: PanelShop }) {
           )}
         </div>
       </div>
+
+      {shop.ordersLimited && tab === "orders" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/40 bg-brand/10 px-4 py-3 text-sm">
+          <span className="flex items-center gap-2">
+            <Crown className="size-4 shrink-0 text-brand-ink" />
+            <span>
+              {en
+                ? `Free plan shows orders from the last 30 days (${orders.length} of ${shop.ordersTotalCount ?? orders.length} total). Upgrade to Pro for full history.`
+                : `El plan Gratis muestra los pedidos de los últimos 30 días (${orders.length} de ${shop.ordersTotalCount ?? orders.length} en total). Pasate a Pro para ver todo el historial.`}
+            </span>
+          </span>
+          {onUpgrade && shop.role === "owner" && (
+            <Button type="button" size="sm" className="rounded-full bg-brand text-ink-dark hover:bg-[#ffb088]" onClick={onUpgrade}>
+              {en ? "View Pro" : "Ver Pro"}
+            </Button>
+          )}
+        </div>
+      )}
 
       {tab === "orders" ? (
         <div className="grid gap-5">

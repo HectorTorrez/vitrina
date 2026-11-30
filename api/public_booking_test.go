@@ -261,6 +261,7 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 		Slug:  slug,
 		Name:  "Estudio V2",
 		Theme: "arena",
+		Plan:  "pro",
 		Hours: hours,
 		BookingConfig: bookingConfig{
 			BufferMinutes:        15,
