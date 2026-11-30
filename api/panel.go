@@ -62,14 +62,12 @@ func canPerformPanelAction(role, action string) bool {
 
 type panelShop struct {
 	shop
-	Role             string           `json:"role"`
-	Members          []shopMemberInfo `json:"members"`
-	Bookings         []panelBooking   `json:"bookings"`
-	Orders           []panelOrder     `json:"orders"`
-	OrdersTotalCount int64            `json:"ordersTotalCount"`
-	OrdersLimited    bool             `json:"ordersLimited,omitempty"`
-	Coupons          []shopCoupon     `json:"coupons"`
-	Analytics        shopAnalytics    `json:"analytics"`
+	Role      string           `json:"role"`
+	Members   []shopMemberInfo `json:"members"`
+	Bookings  []panelBooking   `json:"bookings"`
+	Orders    []panelOrder     `json:"orders"`
+	Coupons   []shopCoupon     `json:"coupons"`
+	Analytics shopAnalytics    `json:"analytics"`
 }
 
 type panelAccess struct {
@@ -92,7 +90,6 @@ type panelInput struct {
 	Template    string
 	MemberEmail string
 	MemberRole  string
-	Plan        string
 	Profile     shop
 }
 
@@ -131,7 +128,7 @@ func panelRoutes(mux *http.ServeMux, db *gorm.DB) {
 
 func publishPanelChange(input panelInput) {
 	switch input.Action {
-	case "editar-tienda", "crear-item", "editar-item", "eliminar-item", "reordenar-items", "importar-items", "cambiar-plan":
+	case "editar-tienda", "crear-item", "editar-item", "eliminar-item", "reordenar-items", "importar-items":
 		liveHub.publish(input.ShopSlug, "shop", "bookings")
 	case "agendar", "reprogramar", "cancelar":
 		liveHub.publish(input.ShopSlug, "bookings")
@@ -185,7 +182,7 @@ func loadPanel(db *gorm.DB, account seller) (panelAccess, error) {
 	if err != nil {
 		return result, err
 	}
-	orders, orderTotals, ordersLimited, err := loadPanelOrders(db, account.Email, zones, shopsBySlug)
+	orders, err := loadPanelOrders(db, account.Email, zones)
 	if err != nil {
 		return result, err
 	}
@@ -216,15 +213,13 @@ func loadPanel(db *gorm.DB, account seller) (panelAccess, error) {
 			stat.TopItems = []topItemStat{}
 		}
 		result.Shops = append(result.Shops, panelShop{
-			shop:             s,
-			Role:             roleByShop[s.Slug],
-			Members:          shopMembers,
-			Bookings:         shopBookings,
-			Orders:           shopOrders,
-			OrdersTotalCount: orderTotals[s.Slug],
-			OrdersLimited:    ordersLimited[s.Slug],
-			Coupons:          shopCoupons,
-			Analytics:        stat,
+			shop:      s,
+			Role:      roleByShop[s.Slug],
+			Members:   shopMembers,
+			Bookings:  shopBookings,
+			Orders:    shopOrders,
+			Coupons:   shopCoupons,
+			Analytics: stat,
 		})
 	}
 	return result, nil
@@ -262,24 +257,9 @@ func changePanel(db *gorm.DB, account seller, input panelInput) error {
 	}
 	switch input.Action {
 	case "editar-tienda":
-		var existing shop
-		if err := db.Take(&existing, "slug = ?", input.ShopSlug).Error; err != nil {
-			return err
-		}
 		profile, err := validatedProfile(input.Profile)
 		if err != nil {
 			return err
-		}
-		if !existing.isPro() {
-			if profile.HideBranding {
-				return validationError("Quitar la marca de Vitrina requiere el plan Pro")
-			}
-			if len(profile.Staff) > 1 {
-				return validationError("Configurar múltiples especialistas requiere el plan Pro")
-			}
-			if profile.BookingConfig.ReminderHoursBefore > 0 || profile.BookingConfig.Reminder2HoursBefore > 0 {
-				return validationError("Los recordatorios automáticos por correo requieren el plan Pro")
-			}
 		}
 		return db.Model(&shop{}).Where("slug = ?", input.ShopSlug).
 			Select("name", "description", "theme", "accent_color", "locale", "timezone", "currency", "hide_branding", "blocked_dates", "booking_config", "staff", "style", "delivery", "payment_methods", "policies", "faqs", "logo_url", "background_url", "instagram", "tiktok", "facebook", "website", "address", "map_url", "whatsapp", "hours").Updates(&profile).Error
@@ -305,8 +285,6 @@ func changePanel(db *gorm.DB, account seller, input panelInput) error {
 		return updateShopMemberRole(db, input.ShopSlug, input.MemberEmail, input.MemberRole)
 	case "eliminar-miembro":
 		return removeShopMember(db, input.ShopSlug, input.MemberEmail)
-	case "cambiar-plan":
-		return updateShopPlan(db, input.ShopSlug, input.Plan)
 	default:
 		return validationError("Acción inválida")
 	}
@@ -397,18 +375,6 @@ func removeShopMember(db *gorm.DB, shopSlug, rawEmail string) error {
 	})
 }
 
-func updateShopPlan(db *gorm.DB, shopSlug, rawPlan string) error {
-	plan := strings.ToLower(strings.TrimSpace(rawPlan))
-	if plan != "free" && plan != "pro" {
-		return validationError("Elegí un plan válido (free o pro)")
-	}
-	updates := map[string]any{"plan": plan}
-	if plan == "free" {
-		updates["hide_branding"] = false
-	}
-	return db.Model(&shop{}).Where("slug = ?", shopSlug).Updates(updates).Error
-}
-
 func createPanelShop(db *gorm.DB, input panelInput) error {
 	email, valid := sellerEmail(input.Email)
 	if !valid {
@@ -423,8 +389,6 @@ func createPanelShop(db *gorm.DB, input panelInput) error {
 		return err
 	}
 	profile.Slug = input.ShopSlug
-	profile.Plan = "free"
-	profile.HideBranding = false
 	starterItems := applyShopTemplate(&profile, tpl)
 	return db.Transaction(func(tx *gorm.DB) error {
 		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&profile)

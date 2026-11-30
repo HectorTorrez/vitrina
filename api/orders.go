@@ -446,42 +446,15 @@ func orderRoutes(mux *http.ServeMux, db *gorm.DB) {
 	})
 }
 
-const freeOrderHistoryDays = 30
-
-func loadPanelOrders(db *gorm.DB, email string, zones map[string]*time.Location, shopsBySlug map[string]shop) (map[string][]panelOrder, map[string]int64, map[string]bool, error) {
-	sub := db.Model(&shopMembership{}).Select("shop_slug").Where("seller_email = ?", email)
-	type totalRow struct {
-		ShopSlug string
-		Count    int64
-	}
-	var totals []totalRow
-	if err := db.Model(&shopOrder{}).
-		Select("shop_slug, count(*) as count").
-		Where("shop_slug IN (?)", sub).
-		Group("shop_slug").
-		Scan(&totals).Error; err != nil {
-		return nil, nil, nil, err
-	}
-	totalByShop := make(map[string]int64, len(totals))
-	for _, row := range totals {
-		totalByShop[row.ShopSlug] = row.Count
-	}
-
+func loadPanelOrders(db *gorm.DB, email string, zones map[string]*time.Location) (map[string][]panelOrder, error) {
 	var rows []shopOrder
-	err := db.Where("shop_slug IN (?)", sub).
+	err := db.Where("shop_slug IN (?)", db.Model(&shopMembership{}).Select("shop_slug").Where("seller_email = ?", email)).
 		Order("created_at DESC, id DESC").Limit(500).Find(&rows).Error
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	cutoff := time.Now().AddDate(0, 0, -freeOrderHistoryDays)
 	byShop := make(map[string][]panelOrder)
-	limitedByShop := make(map[string]bool)
 	for _, row := range rows {
-		s := shopsBySlug[row.ShopSlug]
-		if !s.isPro() && row.CreatedAt.Before(cutoff) {
-			limitedByShop[row.ShopSlug] = true
-			continue
-		}
 		loc := zones[row.ShopSlug]
 		if loc == nil {
 			loc = shopZone
@@ -493,12 +466,7 @@ func loadPanelOrders(db *gorm.DB, email string, zones map[string]*time.Location,
 			LocalMonth:     local.Format("2006-01"),
 		})
 	}
-	for slug, total := range totalByShop {
-		if !shopsBySlug[slug].isPro() && int64(len(byShop[slug])) < total {
-			limitedByShop[slug] = true
-		}
-	}
-	return byShop, totalByShop, limitedByShop, nil
+	return byShop, nil
 }
 
 func loadPanelCoupons(db *gorm.DB, email string) (map[string][]shopCoupon, error) {

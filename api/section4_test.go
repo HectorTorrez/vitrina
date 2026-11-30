@@ -44,14 +44,14 @@ func TestTemplatesAndAnalyticsHelpers(t *testing.T) {
 }
 
 func TestRBACHelpers(t *testing.T) {
-	if !canPerformPanelAction("owner", "editar-tienda") || !canPerformPanelAction("owner", "invitar-miembro") || !canPerformPanelAction("owner", "cambiar-plan") {
+	if !canPerformPanelAction("owner", "editar-tienda") || !canPerformPanelAction("owner", "invitar-miembro") {
 		t.Fatal("owner should be allowed all actions")
 	}
 	if !canPerformPanelAction("editor", "crear-item") || !canPerformPanelAction("editor", "importar-items") || !canPerformPanelAction("editor", "agendar") || !canPerformPanelAction("editor", "estado-pedido") {
 		t.Fatal("editor should be allowed catalog, orders, and agenda")
 	}
-	if canPerformPanelAction("editor", "editar-tienda") || canPerformPanelAction("editor", "invitar-miembro") || canPerformPanelAction("editor", "cambiar-plan") {
-		t.Fatal("editor should not be allowed shop profile, team, or plan changes")
+	if canPerformPanelAction("editor", "editar-tienda") || canPerformPanelAction("editor", "invitar-miembro") {
+		t.Fatal("editor should not be allowed shop profile or team changes")
 	}
 	if !canPerformPanelAction("staff", "agendar") || !canPerformPanelAction("staff", "estado-pedido") {
 		t.Fatal("staff should be allowed agenda and order status")
@@ -61,7 +61,7 @@ func TestRBACHelpers(t *testing.T) {
 	}
 }
 
-func TestSection4TeamImportAnalyticsAndProPlan(t *testing.T) {
+func TestSection4TeamImportAndAnalytics(t *testing.T) {
 	db := testDB(t)
 	suffix := strings.ToLower(rand.Text())
 	operator := "op4-" + suffix + "@example.com"
@@ -160,18 +160,7 @@ func TestSection4TeamImportAnalyticsAndProPlan(t *testing.T) {
 	// Staff cannot create items.
 	postPanel(staffToken, panelInput{Action: "crear-item", ShopSlug: slug, Item: product{Slug: "no-permitido", Name: "No", Kind: "product", PriceCents: 100, Available: true}}, 403)
 
-	// 4. Pro gating on Free plan.
-	postPanel(ownerToken, panelInput{Action: "editar-tienda", ShopSlug: slug, Profile: shop{Name: "Horno Demo", Theme: "arena", HideBranding: true}}, 400)
-	postPanel(ownerToken, panelInput{Action: "editar-tienda", ShopSlug: slug, Profile: shop{
-		Name: "Horno Demo", Theme: "arena",
-		BookingConfig: bookingConfig{ReminderHoursBefore: 24},
-	}}, 400)
-	postPanel(ownerToken, panelInput{Action: "editar-tienda", ShopSlug: slug, Profile: shop{
-		Name: "Horno Demo", Theme: "arena",
-		Staff: []staffMember{{ID: "a", Name: "Ana", Active: true}, {ID: "b", Name: "Luis", Active: true}},
-	}}, 400)
-
-	// Record events with sources & create an old order (>30 days ago) to test Free vs Pro analytics & order history.
+	// 4. Record events with sources & create an old order (>30 days ago) and verify full analytics, branding, staff, and orders.
 	evReq := httptest.NewRequest(http.MethodPost, "/api/shops/"+slug+"/events", strings.NewReader(`{"type":"shop_view","source":"instagram"}`))
 	evReq.Header.Set("Content-Type", "application/json")
 	evW := httptest.NewRecorder()
@@ -185,20 +174,13 @@ func TestSection4TeamImportAnalyticsAndProPlan(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
-	freeShop := load(ownerToken).Shops[0]
-	if !freeShop.Analytics.AdvancedLocked || len(freeShop.Analytics.Sources) != 0 || !freeShop.OrdersLimited || len(freeShop.Orders) != 0 {
-		t.Fatalf("expected free plan gating on analytics and old orders: analytics=%+v orders=%d limited=%v", freeShop.Analytics, len(freeShop.Orders), freeShop.OrdersLimited)
-	}
-
-	// 5. Upgrade to Pro and verify unlocked features.
-	postPanel(ownerToken, panelInput{Action: "cambiar-plan", ShopSlug: slug, Plan: "pro"}, 204)
 	postPanel(ownerToken, panelInput{Action: "editar-tienda", ShopSlug: slug, Profile: shop{
 		Name: "Horno Demo", Theme: "arena", HideBranding: true,
 		BookingConfig: bookingConfig{ReminderHoursBefore: 24},
 		Staff:         []staffMember{{ID: "a", Name: "Ana", Active: true}, {ID: "b", Name: "Luis", Active: true}},
 	}}, 204)
-	proShop := load(ownerToken).Shops[0]
-	if proShop.Plan != "pro" || !proShop.HideBranding || proShop.Analytics.AdvancedLocked || len(proShop.Analytics.Sources) != 1 || proShop.Analytics.Sources[0].Source != "instagram" || proShop.OrdersLimited || len(proShop.Orders) != 1 {
-		t.Fatalf("expected pro features unlocked: plan=%q hide=%v analytics=%+v orders=%d limited=%v", proShop.Plan, proShop.HideBranding, proShop.Analytics, len(proShop.Orders), proShop.OrdersLimited)
+	loaded := load(ownerToken).Shops[0]
+	if !loaded.HideBranding || len(loaded.Analytics.Sources) != 1 || loaded.Analytics.Sources[0].Source != "instagram" || len(loaded.Orders) != 1 {
+		t.Fatalf("expected full features available: hide=%v analytics=%+v orders=%d", loaded.HideBranding, loaded.Analytics, len(loaded.Orders))
 	}
 }

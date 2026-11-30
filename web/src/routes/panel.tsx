@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactEleme
 import { Tooltip } from "radix-ui";
 import QRCode from "qrcode";
 import {
-  ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Crown, Download, LayoutGrid, LogOut, Menu, MessageCircle, Package, Palette, PanelLeftClose, PanelLeftOpen, Plus, QrCode, ShoppingBag, Sparkles, Store, TrendingUp, Users,
+  ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Download, LayoutGrid, LogOut, Menu, MessageCircle, Package, Palette, PanelLeftClose, PanelLeftOpen, Plus, QrCode, ShoppingBag, Sparkles, Store, TrendingUp, Users,
   type LucideIcon,
 } from "lucide-react";
 import { getPanel, type PanelShop } from "../panel";
@@ -12,7 +12,6 @@ import { PanelAgenda } from "../PanelAgenda";
 import { PanelCatalog } from "../PanelCatalog";
 import { SectionHead } from "../PanelForm";
 import { PanelOrders } from "../PanelOrders";
-import { PanelPlan } from "../PanelPlan";
 import { CreateShopWizard, ProfileEditor } from "../PanelProfile";
 import { PanelTeam } from "../PanelTeam";
 import { StoryCardSheet } from "../StoryCardSheet";
@@ -27,8 +26,8 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
-type Section = "inicio" | "catalogo" | "pedidos" | "agenda" | "tienda" | "equipo" | "plan" | "alta";
-const sections: Section[] = ["inicio", "catalogo", "pedidos", "agenda", "tienda", "equipo", "plan", "alta"];
+type Section = "inicio" | "catalogo" | "pedidos" | "agenda" | "tienda" | "equipo" | "alta";
+const sections: Section[] = ["inicio", "catalogo", "pedidos", "agenda", "tienda", "equipo", "alta"];
 
 export const Route = createFileRoute("/panel")({
   validateSearch: (search: Record<string, unknown>): { seccion?: Section; tienda?: string } => ({
@@ -94,7 +93,7 @@ function Panel() {
     if (sec === "alta") return panel.operator || !shop;
     if (!shop) return false;
     if (sec === "catalogo") return canCatalog;
-    if (sec === "tienda" || sec === "equipo" || sec === "plan") return canOwner;
+    if (sec === "tienda" || sec === "equipo") return canOwner;
     return true;
   };
   const section: Section = allowedSection(search.seccion)
@@ -117,7 +116,6 @@ function Panel() {
       ? [
           { value: "tienda" as const, label: t("panel.nav.shop"), icon: Palette },
           { value: "equipo" as const, label: locale === "en" ? "Team" : "Equipo", icon: Users },
-          { value: "plan" as const, label: shop?.plan === "pro" ? "Pro" : "Plan", icon: Crown },
         ]
       : []),
   ];
@@ -239,7 +237,7 @@ function Panel() {
       <main className="mx-auto w-[min(100%-32px,1120px)] pt-8 pb-24 sm:pt-10">
         {section === "inicio" && shop && <Overview shop={shop} go={go} />}
         {section === "catalogo" && shop && canCatalog && <PanelCatalog key={shop.slug} shop={shop} />}
-        {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} onUpgrade={canOwner ? () => go("plan") : undefined} />}
+        {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} />}
         {section === "agenda" && shop && <PanelAgenda key={shop.slug} shop={shop} />}
         {section === "tienda" && shop && canOwner && (
           <div className="grid gap-6">
@@ -248,7 +246,6 @@ function Panel() {
           </div>
         )}
         {section === "equipo" && shop && canOwner && <PanelTeam key={shop.slug} shop={shop} currentEmail={panel.email} />}
-        {section === "plan" && shop && canOwner && <PanelPlan key={shop.slug} shop={shop} />}
         {section === "alta" && (
           <div className="grid gap-6">
             <SectionHead
@@ -339,7 +336,7 @@ function Overview({ shop, go }: { shop: PanelShop; go: (section: Section) => voi
       </div>
 
       {shop.analytics && (
-        <AnalyticsCard shop={shop} go={go} />
+        <AnalyticsCard shop={shop} />
       )}
 
       {done < tasks.length && (
@@ -406,25 +403,24 @@ function sourceLabel(src: string, en: boolean) {
   }
 }
 
-function AnalyticsCard({ shop, go }: { shop: PanelShop; go: (section: Section) => void }) {
+function AnalyticsCard({ shop }: { shop: PanelShop }) {
   const { locale } = useI18n();
   const en = locale === "en";
   const a = shop.analytics;
   if (!a) return null;
-  const isPro = !a.advancedLocked;
   const daily = a.daily ?? [];
   const maxDaily = Math.max(1, ...daily.map((d) => d.views));
   const sources = a.sources ?? [];
   const totalSourceViews = Math.max(1, sources.reduce((sum, s) => sum + s.views, 0));
 
   const metrics = [
-    { label: en ? "Shop visits" : "Visitas", value: String(a.views30d), delta: isPro ? formatDelta(a.views30d, a.prevViews30d) : null },
-    { label: en ? "Item views" : "Fichas vistas", value: String(a.productViews30d), delta: isPro ? formatDelta(a.productViews30d, a.prevProductViews30d) : null },
-    { label: en ? "WhatsApp clicks" : "Clics WhatsApp", value: String(a.whatsappClicks30d), delta: isPro ? formatDelta(a.whatsappClicks30d, a.prevWhatsappClicks30d) : null },
+    { label: en ? "Shop visits" : "Visitas", value: String(a.views30d), delta: formatDelta(a.views30d, a.prevViews30d) },
+    { label: en ? "Item views" : "Fichas vistas", value: String(a.productViews30d), delta: formatDelta(a.productViews30d, a.prevProductViews30d) },
+    { label: en ? "WhatsApp clicks" : "Clics WhatsApp", value: String(a.whatsappClicks30d), delta: formatDelta(a.whatsappClicks30d, a.prevWhatsappClicks30d) },
     {
       label: en ? "Conversion" : "Conversión",
       value: `${(a.conversionRate30d ?? 0).toFixed(1)}%`,
-      delta: isPro && a.prevConversionRate30d !== undefined ? formatDelta(a.conversionRate30d ?? 0, a.prevConversionRate30d) : null,
+      delta: a.prevConversionRate30d !== undefined ? formatDelta(a.conversionRate30d ?? 0, a.prevConversionRate30d) : null,
     },
   ];
 
@@ -436,9 +432,7 @@ function AnalyticsCard({ shop, go }: { shop: PanelShop; go: (section: Section) =
           {en ? "Storefront activity" : "Actividad de tu tienda"}
         </h2>
         <span className="font-mono text-xs text-muted-foreground">
-          {isPro
-            ? (en ? "Last 30 days vs prior 30d" : "Últimos 30 días vs 30d previos")
-            : (en ? "Last 30 days" : "Últimos 30 días")}
+          {en ? "Last 30 days vs prior 30d" : "Últimos 30 días vs 30d previos"}
         </span>
       </div>
 
@@ -458,76 +452,58 @@ function AnalyticsCard({ shop, go }: { shop: PanelShop; go: (section: Section) =
         ))}
       </div>
 
-      {isPro ? (
-        <div className="grid gap-5 border-t pt-4 lg:grid-cols-2">
-          {daily.length > 0 && (
-            <div className="grid gap-2">
-              <div className="flex items-baseline justify-between">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {en ? "Daily visits (last 14 days)" : "Visitas diarias (últimos 14 días)"}
-                </p>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {daily[0]?.date.slice(5)} – {daily[daily.length - 1]?.date.slice(5)}
-                </span>
-              </div>
-              <div className="flex h-24 items-end gap-1 rounded-xl bg-muted/30 p-2.5">
-                {daily.map((d) => (
-                  <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end" title={`${d.date}: ${d.views} ${en ? "visits" : "visitas"}, ${d.clicks} WA, ${d.bookings} ${en ? "bookings" : "citas"}`}>
-                    <div
-                      className="w-full rounded-t bg-brand/85 transition-all group-hover:bg-brand"
-                      style={{ height: `${Math.max(d.views > 0 ? 10 : 3, Math.round((d.views / maxDaily) * 100))}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="grid content-start gap-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              {en ? "Traffic sources (30d)" : "Origen de visitas (30 días)"}
-            </p>
-            {sources.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {en ? "Share your link with ?utm_source=instagram or use your QR code to see attribution." : "Compartí tu enlace con ?utm_source=instagram o usá tu código QR para ver de dónde vienen tus visitas."}
+      <div className="grid gap-5 border-t pt-4 lg:grid-cols-2">
+        {daily.length > 0 && (
+          <div className="grid gap-2">
+            <div className="flex items-baseline justify-between">
+              <p className="text-xs font-medium text-muted-foreground">
+                {en ? "Daily visits (last 14 days)" : "Visitas diarias (últimos 14 días)"}
               </p>
-            ) : (
-              <ul className="grid gap-2 text-xs">
-                {sources.map((s) => {
-                  const pct = Math.round((s.views / totalSourceViews) * 100);
-                  return (
-                    <li key={s.source} className="grid gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">{sourceLabel(s.source, en)}</span>
-                        <span className="font-mono text-muted-foreground">{s.views} ({pct}%)</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${pct}%` }} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {daily[0]?.date.slice(5)} – {daily[daily.length - 1]?.date.slice(5)}
+              </span>
+            </div>
+            <div className="flex h-24 items-end gap-1 rounded-xl bg-muted/30 p-2.5">
+              {daily.map((d) => (
+                <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end" title={`${d.date}: ${d.views} ${en ? "visits" : "visitas"}, ${d.clicks} WA, ${d.bookings} ${en ? "bookings" : "citas"}`}>
+                  <div
+                    className="w-full rounded-t bg-brand/85 transition-all group-hover:bg-brand"
+                    style={{ height: `${Math.max(d.views > 0 ? 10 : 3, Math.round((d.views / maxDaily) * 100))}%` }}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/40 bg-brand/10 px-4 py-3 text-sm">
-          <span className="flex items-center gap-2">
-            <Crown className="size-4 shrink-0 text-brand-ink" />
-            <span>
-              {en
-                ? "Unlock 14-day daily trends, period comparison, and traffic source attribution (Instagram, TikTok, QR) with Pro."
-                : "Desbloqueá tendencia diaria de 14 días, comparativa contra el mes anterior y origen de visitas (Instagram, TikTok, QR) con Pro."}
-            </span>
-          </span>
-          {shop.role === "owner" && (
-            <Button type="button" size="sm" className="rounded-full bg-brand text-ink-dark hover:bg-[#ffb088]" onClick={() => go("plan")}>
-              {en ? "Upgrade to Pro" : "Ver plan Pro"}
-            </Button>
+        )}
+
+        <div className="grid content-start gap-2">
+          <p className="text-xs font-medium text-muted-foreground">
+            {en ? "Traffic sources (30d)" : "Origen de visitas (30 días)"}
+          </p>
+          {sources.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {en ? "Share your link with ?utm_source=instagram or use your QR code to see attribution." : "Compartí tu enlace con ?utm_source=instagram o usá tu código QR para ver de dónde vienen tus visitas."}
+            </p>
+          ) : (
+            <ul className="grid gap-2 text-xs">
+              {sources.map((s) => {
+                const pct = Math.round((s.views / totalSourceViews) * 100);
+                return (
+                  <li key={s.source} className="grid gap-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{sourceLabel(s.source, en)}</span>
+                      <span className="font-mono text-muted-foreground">{s.views} ({pct}%)</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-foreground/70" style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
-      )}
+      </div>
 
       {a.topItems.length > 0 && (
         <div className="grid gap-2 border-t pt-3">

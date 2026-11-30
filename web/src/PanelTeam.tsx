@@ -10,12 +10,12 @@ import { Input } from "@/components/ui/input";
 
 const roleDescriptions: Record<MemberRole, { es: { label: string; desc: string }; en: { label: string; desc: string } }> = {
   owner: {
-    es: { label: "Propietario", desc: "Acceso total: catálogo, pedidos, agenda, diseño, equipo y plan." },
-    en: { label: "Owner", desc: "Full access: catalog, orders, agenda, design, team, and plan." },
+    es: { label: "Propietario", desc: "Acceso total: catálogo, pedidos, agenda, diseño y equipo." },
+    en: { label: "Owner", desc: "Full access: catalog, orders, agenda, design, and team." },
   },
   editor: {
-    es: { label: "Editor", desc: "Gestiona catálogo, pedidos, cupones y agenda. Sin acceso a diseño, equipo ni plan." },
-    en: { label: "Editor", desc: "Manages catalog, orders, coupons, and agenda. Cannot change design, team, or plan." },
+    es: { label: "Editor", desc: "Gestiona catálogo, pedidos, cupones y agenda. Sin acceso a diseño ni equipo." },
+    en: { label: "Editor", desc: "Manages catalog, orders, coupons, and agenda. Cannot change design or team." },
   },
   staff: {
     es: { label: "Recepción", desc: "Solo gestiona agenda de citas y estados de pedidos." },

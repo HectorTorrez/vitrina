@@ -160,7 +160,6 @@ type shop struct {
 	Locale         string         `json:"locale" gorm:"not null;default:''"`
 	Timezone       string         `json:"timezone" gorm:"not null;default:'America/El_Salvador'"`
 	Currency       string         `json:"currency" gorm:"not null;default:'USD'"`
-	Plan           string         `json:"plan" gorm:"not null;default:'free'"`
 	HideBranding   bool           `json:"hideBranding" gorm:"not null;default:false"`
 	Style          shopStyle      `json:"style" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
 	Delivery       deliveryConfig `json:"delivery" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
@@ -250,14 +249,7 @@ func (s shop) staffName(id string) string {
 	return ""
 }
 
-func (s shop) isPro() bool {
-	return s.Plan == "pro"
-}
-
 func (s *shop) AfterFind(*gorm.DB) error {
-	if s.Plan == "" {
-		s.Plan = "free"
-	}
 	if s.Hours == nil {
 		s.Hours = []dayHours{}
 	}

@@ -53,7 +53,6 @@ type shopAnalytics struct {
 	TopItems              []topItemStat `json:"topItems"`
 	Daily                 []dailyStat   `json:"daily,omitempty"`
 	Sources               []sourceStat  `json:"sources,omitempty"`
-	AdvancedLocked        bool          `json:"advancedLocked,omitempty"`
 }
 
 var eventSourcePattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
@@ -222,7 +221,7 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 4. Sources breakdown (last 30d, shop_view events) for Pro shops.
+	// 4. Sources breakdown (last 30d, shop_view events).
 	type srcRow struct {
 		ShopSlug string
 		Source   string
@@ -236,9 +235,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		Order("count DESC").
 		Scan(&sources).Error; err == nil {
 		for _, row := range sources {
-			if !shopsBySlug[row.ShopSlug].isPro() {
-				continue
-			}
 			stat := result[row.ShopSlug]
 			if len(stat.Sources) < 8 {
 				stat.Sources = append(stat.Sources, sourceStat{Source: row.Source, Views: row.Count})
@@ -247,14 +243,12 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 5. 14-day daily trend for Pro shops.
-	proSlugs := make([]string, 0, len(shopsBySlug))
-	for slug, s := range shopsBySlug {
-		if s.isPro() {
-			proSlugs = append(proSlugs, slug)
-		}
+	// 5. 14-day daily trend.
+	allSlugs := make([]string, 0, len(shopsBySlug))
+	for slug := range shopsBySlug {
+		allSlugs = append(allSlugs, slug)
 	}
-	if len(proSlugs) > 0 {
+	if len(allSlugs) > 0 {
 		type rawEvent struct {
 			ShopSlug  string
 			EventType string
@@ -263,7 +257,7 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		var evs []rawEvent
 		_ = db.Model(&shopEvent{}).
 			Select("shop_slug, event_type, created_at").
-			Where("shop_slug IN ? AND event_type IN ('shop_view', 'whatsapp_click') AND created_at >= ?", proSlugs, since14).
+			Where("shop_slug IN ? AND event_type IN ('shop_view', 'whatsapp_click') AND created_at >= ?", allSlugs, since14).
 			Find(&evs).Error
 
 		type rawBooking struct {
@@ -273,11 +267,11 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		var bks []rawBooking
 		_ = db.Model(&reservation{}).
 			Select("shop_slug, created_at").
-			Where("shop_slug IN ? AND cancelled_at IS NULL AND created_at >= ?", proSlugs, since14).
+			Where("shop_slug IN ? AND cancelled_at IS NULL AND created_at >= ?", allSlugs, since14).
 			Find(&bks).Error
 
-		dailyMap := make(map[string]map[string]*dailyStat, len(proSlugs))
-		for _, slug := range proSlugs {
+		dailyMap := make(map[string]map[string]*dailyStat, len(allSlugs))
+		for _, slug := range allSlugs {
 			loc := shopsBySlug[slug].location()
 			today := now.In(loc)
 			m := make(map[string]*dailyStat, 14)
@@ -317,23 +311,11 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 6. Finalize conversion rates and enforce Pro gating on advanced fields.
-	for slug, s := range shopsBySlug {
+	// 6. Finalize conversion rates.
+	for slug := range shopsBySlug {
 		stat := result[slug]
 		stat.ConversionRate30d = computeConversionRate(stat.Views30d, stat.WhatsappClicks30d+stat.Bookings30d)
-		if s.isPro() {
-			stat.PrevConversionRate30d = computeConversionRate(stat.PrevViews30d, stat.PrevWhatsappClicks30d+stat.PrevBookings30d)
-		} else {
-			stat.PrevViews30d = 0
-			stat.PrevProductViews30d = 0
-			stat.PrevWhatsappClicks30d = 0
-			stat.PrevBookings30d = 0
-			stat.PrevOrders30d = 0
-			stat.PrevConversionRate30d = 0
-			stat.Daily = nil
-			stat.Sources = nil
-			stat.AdvancedLocked = true
-		}
+		stat.PrevConversionRate30d = computeConversionRate(stat.PrevViews30d, stat.PrevWhatsappClicks30d+stat.PrevBookings30d)
 		if stat.TopItems == nil {
 			stat.TopItems = []topItemStat{}
 		}
