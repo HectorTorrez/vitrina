@@ -151,13 +151,43 @@ export function CartTriggerButton({ style }: { style?: Shop["style"] }) {
       onClick={() => cart.setOpen(true)}
       aria-label={locale === "en" ? "Open bag" : "Abrir carrito"}
       className={cn(
-        "relative inline-flex h-9 items-center gap-1.5 border border-store-rule bg-store-surface/80 px-3 text-sm font-medium text-store-ink transition hover:border-store-ink",
+        "relative inline-flex h-9 items-center gap-1.5 border border-store-rule bg-store-surface/80 px-3 text-sm font-medium text-store-ink transition active:scale-95 hover:border-store-ink",
         buttonRadiusClass(style?.radius),
       )}
     >
       <ShoppingBag className="size-4" />
       <span className="font-mono text-xs font-semibold">{cart.count}</span>
     </button>
+  );
+}
+
+/** Thumb-friendly floating checkout bar shown at the bottom of the screen when the bag has items. */
+export function FloatingCartBar({ shop }: { shop: Pick<Shop, "currency" | "style"> }) {
+  const cart = useCart();
+  const { locale } = useI18n();
+  const en = locale === "en";
+  if (!cart || cart.count === 0 || cart.open) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-30 flex justify-center">
+      <button
+        type="button"
+        onClick={() => cart.setOpen(true)}
+        className={cn(
+          "pointer-events-auto flex h-13 w-full max-w-md items-center justify-between gap-3 bg-store-accent px-4 text-sm font-semibold text-store-accent-ink shadow-[0_12px_32px_rgb(0_0_0/0.22)] transition active:scale-[0.98] hover:opacity-95",
+          buttonRadiusClass(shop.style?.radius),
+        )}
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="grid min-w-6 place-items-center rounded-full bg-store-accent-ink/15 px-2 py-0.5 font-mono text-xs font-bold">
+            {cart.count}
+          </span>
+          <span>{en ? "View bag" : "Ver pedido"}</span>
+        </span>
+        <span className="font-mono text-sm font-bold">
+          {price(cart.totalCents, locale, shop.currency)}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -401,9 +431,9 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                           <button
                             type="button" onClick={() => cart.removeItem(item.key)}
                             aria-label={en ? "Remove" : "Quitar"}
-                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                            className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition active:scale-95 hover:bg-muted hover:text-destructive"
                           >
-                            <Trash2 className="size-3.5" />
+                            <Trash2 className="size-4" />
                           </button>
                         </div>
                         {Object.keys(item.choices).length > 0 && (
@@ -416,17 +446,17 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                             <button
                               type="button" onClick={() => cart.updateQty(item.key, -1)}
                               aria-label={en ? "Decrease quantity" : "Disminuir cantidad"}
-                              className="grid size-6 place-items-center rounded-full hover:bg-muted"
+                              className="grid size-8 place-items-center rounded-full transition active:scale-95 hover:bg-muted"
                             >
-                              <Minus className="size-3" />
+                              <Minus className="size-3.5" />
                             </button>
-                            <span className="min-w-6 text-center font-mono text-xs font-medium">{item.quantity}</span>
+                            <span className="min-w-7 text-center font-mono text-sm font-medium">{item.quantity}</span>
                             <button
                               type="button" disabled={atLimit} onClick={() => cart.updateQty(item.key, 1)}
                               aria-label={en ? "Increase quantity" : "Aumentar cantidad"}
-                              className="grid size-6 place-items-center rounded-full hover:bg-muted disabled:opacity-30"
+                              className="grid size-8 place-items-center rounded-full transition active:scale-95 hover:bg-muted disabled:opacity-30"
                             >
-                              <Plus className="size-3" />
+                              <Plus className="size-3.5" />
                             </button>
                           </div>
                           <span className="font-mono text-sm font-medium">{price(item.unitPriceCents * item.quantity, locale, currency)}</span>
@@ -487,7 +517,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                         maxLength={240}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder={en ? "Delivery address or reference (optional)" : "Dirección o referencia de envío (opcional)"}
-                        className="h-9 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-ring"
+                        className="h-11 w-full rounded-xl border bg-background px-3.5 text-base outline-none focus:border-ring sm:h-10 sm:text-sm"
                       />
                     </div>
                   )}
@@ -552,13 +582,13 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                       onChange={(e) => { setCouponInput(e.target.value.toUpperCase()); setCouponError(null); }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCoupon(); } }}
                       placeholder={en ? "e.g. IG10" : "Ej. IG10"}
-                      className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-3 font-mono text-xs uppercase outline-none focus:border-ring"
+                      className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3.5 font-mono text-base uppercase outline-none focus:border-ring sm:h-10 sm:text-sm"
                     />
                     <button
                       type="button"
                       disabled={!couponInput.trim() || checkingCoupon}
                       onClick={() => void applyCoupon()}
-                      className="h-9 shrink-0 rounded-lg border bg-card px-3.5 text-xs font-semibold transition hover:bg-muted disabled:opacity-50"
+                      className="h-11 shrink-0 rounded-xl border bg-card px-4 text-sm font-semibold transition active:scale-95 hover:bg-muted disabled:opacity-50 sm:h-10 sm:text-xs"
                     >
                       {checkingCoupon ? <Loader2 className="size-3.5 animate-spin" /> : (en ? "Apply" : "Aplicar")}
                     </button>
@@ -574,14 +604,15 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                 )}
               </div>
 
-              <div className="grid gap-2 border-t pt-4">
+              <div className="grid gap-2.5 border-t pt-4">
                 <input
                   type="text"
                   value={customerName}
                   maxLength={80}
+                  autoComplete="name"
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder={en ? "Your name (optional)" : "Tu nombre (opcional)"}
-                  className="h-9 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-ring"
+                  className="h-11 w-full rounded-xl border bg-background px-3.5 text-base outline-none focus:border-ring sm:h-10 sm:text-sm"
                 />
                 <input
                   type="text"
@@ -589,7 +620,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                   maxLength={400}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={en ? "Order notes (optional)" : "Notas del pedido (opcional)"}
-                  className="h-9 w-full rounded-lg border bg-background px-3 text-xs outline-none focus:border-ring"
+                  className="h-11 w-full rounded-xl border bg-background px-3.5 text-base outline-none focus:border-ring sm:h-10 sm:text-sm"
                 />
               </div>
             </div>
@@ -597,7 +628,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
         </div>
 
         {cart.items.length > 0 && (
-          <div className="grid gap-2.5 border-t bg-card px-6 py-4">
+          <div className="grid gap-2.5 border-t bg-card px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
             {(discountCents > 0 || deliveryMethod === "delivery") && (
               <div className="grid gap-1 text-xs text-muted-foreground">
                 <div className="flex justify-between">

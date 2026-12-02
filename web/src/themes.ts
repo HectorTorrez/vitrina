@@ -72,14 +72,21 @@ export function getTheme(value: string | undefined) {
   return themes.find((theme) => theme.value === value) ?? themes[0];
 }
 
-export const fontChoices: { value: NonNullable<ShopStyle["font"]>; label: string; family: string }[] = [
+export const fontChoices: { value: NonNullable<ShopStyle["font"]>; label: string; family: string; googleSpec?: string }[] = [
   { value: "", label: "Default", family: "" },
-  { value: "fraunces", label: "Fraunces", family: '"Fraunces", Georgia, serif' },
+  { value: "fraunces", label: "Fraunces", family: '"Fraunces", Georgia, serif', googleSpec: "Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600" },
   { value: "bricolage", label: "Bricolage", family: '"Bricolage Grotesque", Inter, system-ui, sans-serif' },
-  { value: "playfair", label: "Playfair", family: '"Playfair Display", Georgia, serif' },
-  { value: "dm-sans", label: "DM Sans", family: '"DM Sans", Inter, system-ui, sans-serif' },
-  { value: "space-grotesk", label: "Space Grotesk", family: '"Space Grotesk", Inter, system-ui, sans-serif' },
+  { value: "playfair", label: "Playfair", family: '"Playfair Display", Georgia, serif', googleSpec: "Playfair+Display:wght@500;600;700" },
+  { value: "dm-sans", label: "DM Sans", family: '"DM Sans", Inter, system-ui, sans-serif', googleSpec: "DM+Sans:wght@500;600;700" },
+  { value: "space-grotesk", label: "Space Grotesk", family: '"Space Grotesk", Inter, system-ui, sans-serif', googleSpec: "Space+Grotesk:wght@500;600;700" },
 ];
+
+/** Returns a Google Fonts stylesheet URL only when the store uses a display font not loaded globally. */
+export function storeFontStylesheetUrl(theme: string | undefined, style?: ShopStyle): string | null {
+  const key = style?.font || (getTheme(theme).display === "serif" ? "fraunces" : "bricolage");
+  const spec = fontChoices.find((f) => f.value === key)?.googleSpec;
+  return spec ? `https://fonts.googleapis.com/css2?family=${spec}&display=swap` : null;
+}
 
 export function relativeLuminance(hex: string) {
   const linear = (start: number) => {

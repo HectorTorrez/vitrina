@@ -1,20 +1,13 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useRef, useState, type ReactElement } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import { Tooltip } from "radix-ui";
-import QRCode from "qrcode";
 import {
   ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Download, LayoutGrid, LogOut, Menu, MessageCircle, Package, Palette, PanelLeftClose, PanelLeftOpen, Plus, QrCode, ShoppingBag, Sparkles, Store, TrendingUp, Users,
   type LucideIcon,
 } from "lucide-react";
 import { getPanel, type PanelShop } from "../panel";
-import { PanelAgenda } from "../PanelAgenda";
-import { PanelCatalog } from "../PanelCatalog";
 import { SectionHead } from "../PanelForm";
-import { PanelOrders } from "../PanelOrders";
-import { CreateShopWizard, ProfileEditor } from "../PanelProfile";
-import { PanelTeam } from "../PanelTeam";
-import { StoryCardSheet } from "../StoryCardSheet";
 import { formatLocal, shopToday } from "../booking";
 import { acceptsBookings, price, shopQuery } from "../catalog";
 import { LanguageSwitcher, useI18n } from "../i18n";
@@ -25,6 +18,31 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
+
+const PanelAgenda = lazy(() => import("../PanelAgenda").then((m) => ({ default: m.PanelAgenda })));
+const PanelCatalog = lazy(() => import("../PanelCatalog").then((m) => ({ default: m.PanelCatalog })));
+const PanelOrders = lazy(() => import("../PanelOrders").then((m) => ({ default: m.PanelOrders })));
+const ProfileEditor = lazy(() => import("../PanelProfile").then((m) => ({ default: m.ProfileEditor })));
+const CreateShopWizard = lazy(() => import("../PanelProfile").then((m) => ({ default: m.CreateShopWizard })));
+const PanelTeam = lazy(() => import("../PanelTeam").then((m) => ({ default: m.PanelTeam })));
+const StoryCardSheet = lazy(() => import("../StoryCardSheet").then((m) => ({ default: m.StoryCardSheet })));
+
+function PanelSectionSkeleton() {
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-2">
+        <div className="h-3.5 w-20 animate-pulse rounded bg-muted" />
+        <div className="h-9 w-56 animate-pulse rounded-lg bg-muted" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
+        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
+        <div className="h-28 animate-pulse rounded-2xl border bg-card" />
+      </div>
+      <div className="h-64 animate-pulse rounded-2xl border bg-card" />
+    </div>
+  );
+}
 
 type Section = "inicio" | "catalogo" | "pedidos" | "agenda" | "tienda" | "equipo" | "alta";
 const sections: Section[] = ["inicio", "catalogo", "pedidos", "agenda", "tienda", "equipo", "alta"];
@@ -234,30 +252,70 @@ function Panel() {
         </>
       )}
 
-      <main className="mx-auto w-[min(100%-32px,1120px)] pt-8 pb-24 sm:pt-10">
-        {section === "inicio" && shop && <Overview shop={shop} go={go} />}
-        {section === "catalogo" && shop && canCatalog && <PanelCatalog key={shop.slug} shop={shop} />}
-        {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} />}
-        {section === "agenda" && shop && <PanelAgenda key={shop.slug} shop={shop} />}
-        {section === "tienda" && shop && canOwner && (
-          <div className="grid gap-6">
-            <SectionHead label={t("profile.sectionLabel")} title={t("profile.sectionTitle")} text={t("profile.sectionText")} />
-            <ProfileEditor key={shop.slug} shop={shop} />
-          </div>
-        )}
-        {section === "equipo" && shop && canOwner && <PanelTeam key={shop.slug} shop={shop} currentEmail={panel.email} />}
-        {section === "alta" && (
-          <div className="grid gap-6">
-            <SectionHead
-              label={panel.operator ? "Operador" : "Empezá"}
-              title={panel.operator ? "Dar de alta una tienda" : "Abrí tu tienda"}
-              text={panel.operator ? "Creá la tienda y habilitá el correo de quien la va a administrar." : "Tu cuenta todavía no tiene una tienda. Son tres pasos cortos."}
-            />
-            <CreateShopWizard operator={panel.operator} />
-          </div>
-        )}
+      <main className="mx-auto w-[min(100%-32px,1120px)] pt-6 pb-28 sm:pt-10 lg:pb-24">
+        <Suspense fallback={<PanelSectionSkeleton />}>
+          {section === "inicio" && shop && <Overview shop={shop} go={go} />}
+          {section === "catalogo" && shop && canCatalog && <PanelCatalog key={shop.slug} shop={shop} />}
+          {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} />}
+          {section === "agenda" && shop && <PanelAgenda key={shop.slug} shop={shop} />}
+          {section === "tienda" && shop && canOwner && (
+            <div className="grid gap-6">
+              <SectionHead label={t("profile.sectionLabel")} title={t("profile.sectionTitle")} text={t("profile.sectionText")} />
+              <ProfileEditor key={shop.slug} shop={shop} />
+            </div>
+          )}
+          {section === "equipo" && shop && canOwner && <PanelTeam key={shop.slug} shop={shop} currentEmail={panel.email} />}
+          {section === "alta" && (
+            <div className="grid gap-6">
+              <SectionHead
+                label={panel.operator ? "Operador" : "Empezá"}
+                title={panel.operator ? "Dar de alta una tienda" : "Abrí tu tienda"}
+                text={panel.operator ? "Creá la tienda y habilitá el correo de quien la va a administrar." : "Tu cuenta todavía no tiene una tienda. Son tres pasos cortos."}
+              />
+              <CreateShopWizard operator={panel.operator} />
+            </div>
+          )}
+        </Suspense>
       </main>
-      <Toaster position="bottom-center" richColors />
+
+      {section !== "alta" && shop && (
+        <nav
+          aria-label="Mobile navigation"
+          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-dark/95 text-white backdrop-blur-md lg:hidden"
+        >
+          <div className="mx-auto flex h-15 max-w-lg items-stretch justify-around px-1">
+            {localizedNav
+              .filter((item) => item.value !== "equipo")
+              .map(({ value, label, icon: Icon }) => {
+                const active = section === value;
+                const badge = value === "pedidos" ? newOrders : value === "agenda" ? upcoming : 0;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => go(value)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition active:scale-95",
+                      active ? "text-brand" : "text-neutral-400 hover:text-white",
+                    )}
+                  >
+                    <span className="relative">
+                      <Icon className="size-5" />
+                      {badge > 0 && (
+                        <span className="absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 font-mono text-[10px] leading-4 font-bold text-ink-dark">
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      )}
+                    </span>
+                    <span className="max-w-full truncate">{label}</span>
+                  </button>
+                );
+              })}
+          </div>
+        </nav>
+      )}
+      <Toaster position="bottom-center" offset={{ bottom: "5rem" }} richColors />
     </div>
   );
 }
@@ -563,9 +621,14 @@ function ShareLink({ shop }: { shop: PanelShop }) {
 
   useEffect(() => {
     if (!qrOpen) return;
+    let cancelled = false;
     const url = window.location.origin + path + "?utm_source=qr";
-    void QRCode.toDataURL(url, { width: 640, margin: 2 }).then(setQrPng).catch(() => undefined);
-    void QRCode.toString(url, { type: "svg", margin: 2 }).then(setQrSvg).catch(() => undefined);
+    void import("qrcode").then(({ default: QRCode }) => {
+      if (cancelled) return;
+      void QRCode.toDataURL(url, { width: 640, margin: 2 }).then((v) => !cancelled && setQrPng(v)).catch(() => undefined);
+      void QRCode.toString(url, { type: "svg", margin: 2 }).then((v) => !cancelled && setQrSvg(v)).catch(() => undefined);
+    });
+    return () => { cancelled = true; };
   }, [qrOpen, path]);
 
   const downloadFile = (href: string, filename: string) => {
@@ -576,20 +639,27 @@ function ShareLink({ shop }: { shop: PanelShop }) {
   };
 
   return (
-    <div className="flex h-11 w-full items-center gap-1 rounded-full border bg-card pr-1 pl-4 sm:w-auto">
-      <span className="min-w-0 flex-1 truncate font-mono text-sm">{path}</span>
-      <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => void copy(window.location.origin + path)}>
-        {copied ? <Check className="text-success" /> : <Copy />} {copied ? t("common.copied") : t("common.copy")}
-      </Button>
-      <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setQrOpen(true)} aria-label="QR Code">
-        <QrCode /> QR
-      </Button>
-      <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setStoryOpen(true)}>
-        <Sparkles /> {en ? "Story" : "Historia"}
-      </Button>
-      <Button asChild size="sm" className="rounded-full">
-        <a href={path} target="_blank" rel="noreferrer">{t("common.open")} <ArrowUpRight /></a>
-      </Button>
+    <div className="flex w-full flex-col gap-2 rounded-2xl border bg-card p-2 sm:h-11 sm:w-auto sm:flex-row sm:items-center sm:gap-1 sm:rounded-full sm:py-0 sm:pr-1 sm:pl-4">
+      <div className="flex min-w-0 items-center justify-between gap-2 px-2 pt-0.5 sm:px-0 sm:pt-0">
+        <span className="min-w-0 flex-1 truncate font-mono text-sm">{path}</span>
+        <Button type="button" variant="ghost" size="sm" className="shrink-0 rounded-full sm:hidden" onClick={() => void copy(window.location.origin + path)}>
+          {copied ? <Check className="text-success" /> : <Copy />} {copied ? t("common.copied") : t("common.copy")}
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <Button type="button" variant="ghost" size="sm" className="hidden rounded-full sm:inline-flex" onClick={() => void copy(window.location.origin + path)}>
+          {copied ? <Check className="text-success" /> : <Copy />} {copied ? t("common.copied") : t("common.copy")}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" className="flex-1 rounded-full sm:flex-initial" onClick={() => setQrOpen(true)} aria-label="QR Code">
+          <QrCode /> QR
+        </Button>
+        <Button type="button" variant="ghost" size="sm" className="flex-1 rounded-full sm:flex-initial" onClick={() => setStoryOpen(true)}>
+          <Sparkles /> {en ? "Story" : "Historia"}
+        </Button>
+        <Button asChild size="sm" className="flex-1 rounded-full sm:flex-initial">
+          <a href={path} target="_blank" rel="noreferrer">{t("common.open")} <ArrowUpRight /></a>
+        </Button>
+      </div>
       <Sheet open={qrOpen} onOpenChange={setQrOpen}>
         <SheetContent className="flex flex-col gap-5 p-6">
           <div className="grid gap-1">
@@ -625,7 +695,11 @@ function ShareLink({ shop }: { shop: PanelShop }) {
           </Button>
         </SheetContent>
       </Sheet>
-      <StoryCardSheet shop={shop} open={storyOpen} onOpenChange={setStoryOpen} />
+      {storyOpen && (
+        <Suspense fallback={null}>
+          <StoryCardSheet shop={shop} open={storyOpen} onOpenChange={setStoryOpen} />
+        </Suspense>
+      )}
     </div>
   );
 }

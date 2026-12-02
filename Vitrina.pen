@@ -1,5 +1,5 @@
 {
-  "version": "2.21",
+  "version": "2.22",
   "children": [
     {
       "type": "frame",
@@ -182,7 +182,8 @@
           "fill": "#25221E",
           "content": "Entrá a tu tienda",
           "fontFamily": "Georgia",
-          "fontSize": 33
+          "fontSize": 33,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -193,7 +194,8 @@
           "fill": "#25221E",
           "content": "Usá tu correo para crear o administrar",
           "fontFamily": "Inter",
-          "fontSize": 16
+          "fontSize": 16,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -204,7 +206,8 @@
           "fill": "#25221E",
           "content": "tu mini tienda.",
           "fontFamily": "Inter",
-          "fontSize": 16
+          "fontSize": 16,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -238,7 +241,8 @@
           "fill": "#25221E",
           "content": "tu@correo.com",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -284,7 +288,8 @@
           "fill": "#666157",
           "content": "Recibirás un enlace de acceso por correo.",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         }
       ]
     },
@@ -343,7 +348,8 @@
           "fill": "#25221E",
           "content": "Creá tu tienda",
           "fontFamily": "Georgia",
-          "fontSize": 33
+          "fontSize": 33,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -354,7 +360,8 @@
           "fill": "#666157",
           "content": "Estos datos aparecerán en tu catálogo.",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -388,7 +395,8 @@
           "fill": "#25221E",
           "content": "Marea Estudio",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -422,7 +430,8 @@
           "fill": "#25221E",
           "content": "vitrina / marea-estudio",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -456,7 +465,8 @@
           "fill": "#25221E",
           "content": "+503 7000 0000",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -550,7 +560,8 @@
           "fill": "#25221E",
           "content": "Mi tienda",
           "fontFamily": "Georgia",
-          "fontSize": 33
+          "fontSize": 33,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -1219,7 +1230,8 @@
           "fill": "#25221E",
           "content": "Crear producto",
           "fontFamily": "Georgia",
-          "fontSize": 33
+          "fontSize": 33,
+          "fontWeight": "normal"
         },
         {
           "type": "frame",
@@ -1391,7 +1403,8 @@
           "fill": "#25221E",
           "content": "Sol de tarde",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1425,7 +1438,8 @@
           "fill": "#25221E",
           "content": "18.00",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1448,7 +1462,8 @@
           "fill": "#666157",
           "content": "Opcional",
           "fontFamily": "Inter",
-          "fontSize": 12
+          "fontSize": 12,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -1482,7 +1497,8 @@
           "fill": "#666157",
           "content": "A4  ·  A3",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1493,7 +1509,8 @@
           "fill": "#25221E",
           "content": "Editar",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -1527,7 +1544,8 @@
           "fill": "#666157",
           "content": "Mate  ·  Satinado",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1538,7 +1556,8 @@
           "fill": "#25221E",
           "content": "Editar",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1584,7 +1603,8 @@
           "fill": "#DAEA86",
           "content": "→",
           "fontFamily": "Inter",
-          "fontSize": 20
+          "fontSize": 20,
+          "fontWeight": "normal"
         }
       ]
     },
@@ -1643,7 +1663,8 @@
           "fill": "#194E47",
           "content": "Marea",
           "fontFamily": "Georgia",
-          "fontSize": 62
+          "fontSize": 62,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1654,7 +1675,8 @@
           "fill": "#194E47",
           "content": "Estudio",
           "fontFamily": "Georgia",
-          "fontSize": 62
+          "fontSize": 62,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -1665,7 +1687,8 @@
           "fill": "#25221E",
           "content": "Láminas de autor impresas en San Salvador.",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2370,7 +2393,8 @@
           "fill": "#25221E",
           "content": "Sol de tarde",
           "fontFamily": "Georgia",
-          "fontSize": 33
+          "fontSize": 33,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2393,7 +2417,8 @@
           "fill": "#25221E",
           "content": "Lámina impresa en papel mate.",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2450,7 +2475,8 @@
           "fill": "#25221E",
           "content": "A3",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2496,7 +2522,8 @@
           "fill": "#666157",
           "content": "Revisá tu mensaje antes de enviarlo.",
           "fontFamily": "Inter",
-          "fontSize": 12
+          "fontSize": 12,
+          "fontWeight": "normal"
         }
       ]
     },
@@ -2521,7 +2548,8 @@
           "fill": "#25221E",
           "content": "‹  Crear producto",
           "fontFamily": "Inter",
-          "fontSize": 15
+          "fontSize": 15,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2577,7 +2605,8 @@
           "fill": "#25221E",
           "content": "Color",
           "fontFamily": "Inter",
-          "fontSize": 16
+          "fontSize": 16,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2588,7 +2617,8 @@
           "fill": "#666157",
           "content": "Sugerencias",
           "fontFamily": "Inter",
-          "fontSize": 12
+          "fontSize": 12,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2610,7 +2640,8 @@
           "fill": "#25221E",
           "content": "Tipo",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2632,7 +2663,8 @@
           "fill": "#25221E",
           "content": "Tamaño",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2654,7 +2686,8 @@
           "fill": "#25221E",
           "content": "Color",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2665,7 +2698,8 @@
           "fill": "#666157",
           "content": "También podés escribir un nombre propio.",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2699,7 +2733,8 @@
           "fill": "#25221E",
           "content": "Arena   ×",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2710,7 +2745,8 @@
           "fill": "#25221E",
           "content": "Oliva   ×",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2756,7 +2792,8 @@
           "fill": "#DAEA86",
           "content": "→",
           "fontFamily": "Inter",
-          "fontSize": 20
+          "fontSize": 20,
+          "fontWeight": "normal"
         }
       ]
     },
@@ -2781,7 +2818,8 @@
           "fill": "#25221E",
           "content": "‹  Mi tienda",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -2802,7 +2840,8 @@
           "fill": "#25221E",
           "content": "Perfil de la tienda",
           "fontFamily": "Georgia",
-          "fontSize": 31
+          "fontSize": 31,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2836,7 +2875,8 @@
           "fill": "#25221E",
           "content": "Marea Estudio",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2870,7 +2910,8 @@
           "fill": "#25221E",
           "content": "Láminas de autor impresas en San Salvador.",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2916,7 +2957,8 @@
           "fill": "#25221E",
           "content": "@marea.estudio",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -2950,7 +2992,8 @@
           "fill": "#25221E",
           "content": "@marea.prints",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -3031,7 +3074,8 @@
           "fill": "#DAEA86",
           "content": "→",
           "fontFamily": "Inter",
-          "fontSize": 20
+          "fontSize": 20,
+          "fontWeight": "normal"
         }
       ]
     },
@@ -3056,7 +3100,8 @@
           "fill": "#25221E",
           "content": "‹  Perfil de la tienda",
           "fontFamily": "Inter",
-          "fontSize": 14
+          "fontSize": 14,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -3077,7 +3122,8 @@
           "fill": "#25221E",
           "content": "Tema de la tienda",
           "fontFamily": "Georgia",
-          "fontSize": 31
+          "fontSize": 31,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -3111,7 +3157,8 @@
           "fill": "#194E47",
           "content": "Marea Estudio",
           "fontFamily": "Georgia",
-          "fontSize": 26
+          "fontSize": 26,
+          "fontWeight": "normal"
         },
         {
           "type": "text",
@@ -3122,7 +3169,8 @@
           "fill": "#194E47",
           "content": "@marea.estudio",
           "fontFamily": "Inter",
-          "fontSize": 13
+          "fontSize": 13,
+          "fontWeight": "normal"
         },
         {
           "type": "rectangle",
@@ -3326,9 +3374,11 @@
           "fill": "#DAEA86",
           "content": "→",
           "fontFamily": "Inter",
-          "fontSize": 20
+          "fontSize": 20,
+          "fontWeight": "normal"
         }
       ]
     }
-  ]
+  ],
+  "fileToken": "75e6f53c-d76e-4e60-92ed-acfeb04a06ba"
 }

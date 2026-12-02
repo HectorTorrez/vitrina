@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Share2, ShoppingBag } from "lucide-react";
@@ -11,6 +11,7 @@ import { PublicBooking } from "../PublicBooking";
 import { useCart } from "../store/CartContext";
 import { StoreLayout } from "../store/StoreLayout";
 import { badgeLabel, lowStockLabel, ProductCard, ProductImage, WhatsAppIcon } from "../store/StoreParts";
+import { storeFontStylesheetUrl } from "../themes";
 import { cn } from "@/lib/utils";
 import { useCopied } from "@/lib/useCopied";
 
@@ -50,7 +51,8 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
       seller: { "@id": shopUrl + "#negocio" },
       ...(!service ? { availability: "https://schema.org/InStock" } : {}),
     } : undefined;
-    return pageHead({
+    const fontUrl = storeFontStylesheetUrl(loaderData.theme, loaderData.style);
+    const meta = pageHead({
       title: p.name + " · " + name,
       description,
       url,
@@ -85,6 +87,7 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
         ],
       },
     });
+    return fontUrl ? { ...meta, links: [...meta.links, { rel: "stylesheet", href: fontUrl }] } : meta;
   },
   component: Details,
 });
@@ -105,18 +108,19 @@ function Details() {
     trackEvent(params.shop, "product_view", p.slug);
   }, [params.shop, p.slug]);
   const bookable = p.kind === "service" && p.available && acceptsBookings(data);
+  const hasStickyProductBar = p.kind !== "service" && isProductAvailable(p);
   const others = data.products.filter((item) => item.slug !== p.slug).slice(0, 4);
   const url = data.origin + "/tienda/" + params.shop + "/" + p.slug;
 
   return (
-    <StoreLayout shop={data} slug={params.shop}>
-      <div className="flex items-center justify-between gap-3 pt-6 pb-4">
-        <Link to="/tienda/$shop" params={{ shop: params.shop }} className="inline-flex h-9 items-center gap-1.5 rounded-full pr-3 pl-2 text-sm font-medium transition hover:bg-store-soft">
+    <StoreLayout shop={data} slug={params.shop} hideFloatingCart={hasStickyProductBar}>
+      <div className="flex items-center justify-between gap-3 pt-4 pb-3 @3xl:pt-6 @3xl:pb-4">
+        <Link to="/tienda/$shop" params={{ shop: params.shop }} className="inline-flex h-10 items-center gap-1.5 rounded-full pr-3.5 pl-2 text-sm font-medium transition active:scale-95 hover:bg-store-soft">
           <ArrowLeft className="size-4" /> {t("store.catalog")}
         </Link>
         <ShareButton url={url} title={p.name} />
       </div>
-      <div className={cn("grid gap-8 @3xl:gap-12", "@3xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-6 @3xl:gap-12", "@3xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]")}>
         <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
           <ProductGallery key={p.slug} product={p} />
         </div>
@@ -134,13 +138,17 @@ function Details() {
       </div>
 
       {others.length > 0 && (
-        <section className="mt-20 grid gap-6 border-t border-store-rule pt-10">
-          <h2 className="font-store text-3xl tracking-tight">{t("store.alsoLike")}</h2>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-4 @3xl:gap-x-6">
+        <section className="mt-16 grid gap-6 border-t border-store-rule pt-10 @3xl:mt-20">
+          <h2 className="font-store text-2xl tracking-tight @3xl:text-3xl">{t("store.alsoLike")}</h2>
+          <div className="grid grid-cols-2 gap-x-3.5 gap-y-7 @3xl:grid-cols-4 @3xl:gap-x-6">
             {others.map((item) => (
-              <Link key={item.slug} to="/tienda/$shop/$product" params={{ shop: params.shop, product: item.slug }}>
-                <ProductCard product={item} currency={data.currency} />
-              </Link>
+              <ProductCard
+                key={item.slug}
+                product={item}
+                style={data.style}
+                currency={data.currency}
+                link={{ shop: params.shop, product: item.slug }}
+              />
             ))}
           </div>
         </section>
@@ -152,36 +160,83 @@ function Details() {
 function ProductGallery({ product }: { product: Product }) {
   const images = productImages(product);
   const [current, setCurrent] = useState(0);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
   if (images.length < 2) {
     return (
       <div className="aspect-[4/5] overflow-hidden rounded-3xl bg-store-soft @3xl:aspect-square">
-        <ProductImage product={product} />
+        <ProductImage product={product} priority />
       </div>
     );
   }
-  const go = (delta: number) => setCurrent((index) => (index + delta + images.length) % images.length);
-  const arrow = "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-store-surface/90 text-store-ink shadow backdrop-blur transition hover:bg-store-surface";
+
+  const scrollTo = (index: number) => {
+    const next = (index + images.length) % images.length;
+    setCurrent(next);
+    const el = scrollerRef.current;
+    if (el) el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
+
+  const handleScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== current && idx >= 0 && idx < images.length) setCurrent(idx);
+  };
+
+  const arrow = "hidden @3xl:grid absolute top-1/2 size-10 -translate-y-1/2 place-items-center rounded-full bg-store-surface/90 text-store-ink shadow backdrop-blur transition active:scale-95 hover:bg-store-surface";
   return (
     <div className="grid gap-3" role="region" aria-roledescription="carrusel" aria-label={"Fotos de " + product.name}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") go(-1);
-        if (e.key === "ArrowRight") go(1);
+        if (e.key === "ArrowLeft") scrollTo(current - 1);
+        if (e.key === "ArrowRight") scrollTo(current + 1);
       }}>
-      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-store-soft @3xl:aspect-square">
-        <img src={images[current]} alt={`${product.name} · foto ${current + 1} de ${images.length}`} referrerPolicy="no-referrer" className="size-full object-cover" />
-        <button type="button" aria-label="Foto anterior" onClick={() => go(-1)} className={cn(arrow, "left-3")}><ChevronLeft className="size-5" /></button>
-        <button type="button" aria-label="Foto siguiente" onClick={() => go(1)} className={cn(arrow, "right-3")}><ChevronRight className="size-5" /></button>
-        <span className="absolute right-3 bottom-3 rounded-full bg-store-ink/75 px-2.5 py-1 font-mono text-xs text-store-bg">{current + 1}/{images.length}</span>
+      <div className="relative overflow-hidden rounded-3xl bg-store-soft">
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="no-scrollbar flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto @3xl:aspect-square"
+        >
+          {images.map((src, index) => (
+            <div key={src + index} className="size-full shrink-0 snap-center">
+              <img
+                src={src}
+                alt={`${product.name} · foto ${index + 1} de ${images.length}`}
+                loading={index === 0 ? "eager" : "lazy"}
+                fetchPriority={index === 0 ? "high" : undefined}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="size-full object-cover"
+              />
+            </div>
+          ))}
+        </div>
+        <button type="button" aria-label="Foto anterior" onClick={() => scrollTo(current - 1)} className={cn(arrow, "left-3")}><ChevronLeft className="size-5" /></button>
+        <button type="button" aria-label="Foto siguiente" onClick={() => scrollTo(current + 1)} className={cn(arrow, "right-3")}><ChevronRight className="size-5" /></button>
+        <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-store-ink/75 px-2.5 py-1 font-mono text-xs text-store-bg">{current + 1}/{images.length}</span>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center justify-center gap-1.5 @3xl:hidden" aria-hidden="true">
+        {images.map((_, index) => (
+          <button
+            key={index}
+            type="button"
+            onClick={() => scrollTo(index)}
+            className={cn(
+              "h-1.5 rounded-full transition-all",
+              index === current ? "w-5 bg-store-ink" : "w-1.5 bg-store-rule",
+            )}
+          />
+        ))}
+      </div>
+      <div className="no-scrollbar hidden gap-2 overflow-x-auto pb-1 @3xl:flex">
         {images.map((src, index) => (
           <button
             key={src + index} type="button" aria-label={`Ver foto ${index + 1}`} aria-current={index === current}
-            onClick={() => setCurrent(index)}
-            className={cn("size-16 shrink-0 overflow-hidden rounded-xl ring-2 transition @3xl:size-20",
+            onClick={() => scrollTo(index)}
+            className={cn("size-20 shrink-0 overflow-hidden rounded-xl ring-2 transition",
               index === current ? "ring-store-ink" : "ring-transparent opacity-70 hover:opacity-100")}
           >
-            <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
+            <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
           </button>
         ))}
       </div>
@@ -295,7 +350,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             <button
               type="button"
               onClick={() => cart.addProduct(product, choices)}
-              className="flex h-13 items-center justify-center gap-2 rounded-full bg-store-accent px-6 font-semibold text-store-accent-ink transition hover:opacity-90"
+              className="flex h-13 items-center justify-center gap-2 rounded-full bg-store-accent px-6 font-semibold text-store-accent-ink transition active:scale-[0.98] hover:opacity-90"
             >
               <ShoppingBag className="size-5" />
               {locale === "en" ? "Add to bag" : "Agregar al pedido"} · {price(total, locale, currency)}
@@ -305,7 +360,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             <a
               onClick={() => trackEvent(shopSlug, "whatsapp_click", product.slug)}
               className={cn(
-                "flex h-13 items-center justify-center gap-2 rounded-full px-6 font-semibold transition",
+                "flex h-13 items-center justify-center gap-2 rounded-full px-6 font-semibold transition active:scale-[0.98]",
                 booking || (!service && cart) ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90",
               )}
               href={"https://wa.me/" + phone + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"
@@ -317,7 +372,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             </a>
           ) : booking ? null : (
             <div className="grid gap-3">
-              <button type="button" onClick={() => setShowMessage(true)} className={cn("h-13 rounded-full px-6 font-semibold transition", !service && cart ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90")}>
+              <button type="button" onClick={() => setShowMessage(true)} className={cn("h-13 rounded-full px-6 font-semibold transition active:scale-[0.98]", !service && cart ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90")}>
                 {service ? t("store.prepareInquiry") : t("store.prepareOrder")}
               </button>
               {showMessage && (
@@ -326,6 +381,36 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
                   <pre className="font-sans whitespace-pre-wrap text-store-muted">{message}</pre>
                 </div>
               )}
+            </div>
+          )}
+
+          {!service && (
+            <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-store-rule bg-store-bg/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md @3xl:hidden">
+              <div className="grid min-w-0 shrink-0">
+                <span className="text-[11px] font-medium tracking-wide text-store-muted uppercase">Total</span>
+                <span className="font-mono text-lg leading-tight font-bold">{price(total, locale, currency)}</span>
+              </div>
+              {cart ? (
+                <button
+                  type="button"
+                  onClick={() => cart.addProduct(product, choices)}
+                  className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90"
+                >
+                  <ShoppingBag className="size-4 shrink-0" />
+                  <span className="truncate">{locale === "en" ? "Add to bag" : "Agregar al pedido"}</span>
+                </button>
+              ) : phone ? (
+                <a
+                  onClick={() => trackEvent(shopSlug, "whatsapp_click", product.slug)}
+                  href={"https://wa.me/" + phone + "?text=" + encodeURIComponent(message)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90"
+                >
+                  <WhatsAppIcon className="size-4 shrink-0" />
+                  <span className="truncate">{t("store.orderWa")}</span>
+                </a>
+              ) : null}
             </div>
           )}
         </div>

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarCheck, CalendarX2, Check, ChevronDown, Clock, CreditCard, Globe, HelpCircle, ImageIcon, MapPin, Plus, RotateCcw, Store, Truck } from "lucide-react";
 import { hasSurcharges, isProductAvailable, paymentMethodLabel, price, productImage, type Product, type Shop, type ShopStyle } from "../catalog";
 import { useI18n, type Locale } from "../i18n";
-import { buttonRadiusClass, cardAspectClass, cardRadiusClass, getTheme, isDarkColor, themeStyle } from "../themes";
+import { buttonRadiusClass, cardAspectClass, cardRadiusClass, getTheme, isDarkColor, storeFontStylesheetUrl, themeStyle } from "../themes";
 import { cn } from "@/lib/utils";
 
 /** Themed, container-query driven wrapper; the panel preview renders the same tree in a small box. */
@@ -11,6 +11,15 @@ export function StoreFrame({ theme, accentColor, backgroundUrl, style, className
   theme: string; accentColor?: string; backgroundUrl?: string; style?: ShopStyle; className?: string; children: ReactNode;
 }) {
   const dark = style?.bgColor ? isDarkColor(style.bgColor) : getTheme(theme).dark;
+  const fontUrl = storeFontStylesheetUrl(theme, style);
+  useEffect(() => {
+    if (!fontUrl) return;
+    if (document.querySelector(`link[rel="stylesheet"][href="${fontUrl}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = fontUrl;
+    document.head.appendChild(link);
+  }, [fontUrl]);
   return (
     <div
       data-store-theme={theme}
@@ -184,10 +193,20 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
   );
 }
 
-export function ProductImage({ product, className }: { product: Product; className?: string }) {
+export function ProductImage({ product, className, priority = false }: { product: Product; className?: string; priority?: boolean }) {
   const src = productImage(product);
   return src
-    ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn("size-full object-cover", className)} />
+    ? (
+      <img
+        src={src}
+        alt=""
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
+        decoding="async"
+        referrerPolicy="no-referrer"
+        className={cn("size-full object-cover", className)}
+      />
+    )
     : (
       <span className={cn("grid size-full place-items-center bg-store-soft text-store-muted", className)}>
         <span className="grid justify-items-center gap-1">
@@ -225,6 +244,7 @@ export function ProductCard({
   onQuickAdd,
   inCartQty = 0,
   atStockLimit = false,
+  priority = false,
 }: {
   product: Product;
   style?: ShopStyle;
@@ -233,6 +253,7 @@ export function ProductCard({
   onQuickAdd?: () => void;
   inCartQty?: number;
   atStockLimit?: boolean;
+  priority?: boolean;
 }) {
   const { locale, t } = useI18n();
   const en = locale === "en";
@@ -274,9 +295,9 @@ export function ProductCard({
 
   if (style?.catalogLayout === "list") {
     return (
-      <article className={cn("group relative flex items-center gap-4 border border-store-rule bg-store-surface/70 p-3 transition hover:border-store-ink", radius)}>
+      <article className={cn("group relative flex items-center gap-3.5 border border-store-rule bg-store-surface/70 p-3 transition hover:border-store-ink active:scale-[0.995]", radius)}>
         <div className={cn("relative size-20 shrink-0 overflow-hidden bg-store-soft sm:size-24", radius)}>
-          <ProductImage product={product} className="transition duration-500 group-hover:scale-[1.04]" />
+          <ProductImage product={product} priority={priority} className="transition duration-500 group-hover:scale-[1.04]" />
         </div>
         <div className="grid min-w-0 flex-1 gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -302,12 +323,12 @@ export function ProductCard({
             onClick={handleQuickAdd}
             aria-label={en ? `Add ${product.name} to bag` : `Agregar ${product.name} al carrito`}
             className={cn(
-              "relative z-10 inline-flex h-9 shrink-0 items-center gap-1 border border-store-rule bg-store-surface px-3 text-xs font-semibold text-store-ink shadow-xs transition hover:border-store-accent hover:bg-store-accent hover:text-store-accent-ink disabled:opacity-40",
+              "relative z-10 inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 border border-store-rule bg-store-surface px-3 text-xs font-semibold text-store-ink shadow-xs transition active:scale-95 hover:border-store-accent hover:bg-store-accent hover:text-store-accent-ink disabled:opacity-40",
               btnRadius,
               justAdded && "border-store-accent bg-store-accent text-store-accent-ink",
             )}
           >
-            {justAdded ? <Check className="size-3.5" strokeWidth={2.75} /> : <Plus className="size-3.5" strokeWidth={2.5} />}
+            {justAdded ? <Check className="size-4" strokeWidth={2.75} /> : <Plus className="size-4" strokeWidth={2.5} />}
             <span className="hidden @sm:inline">{justAdded ? (en ? "Added" : "Agregado") : (en ? "Add" : "Agregar")}</span>
             {inCartQty > 0 && !justAdded && <span className="font-mono text-[11px] opacity-80">({inCartQty})</span>}
           </button>
@@ -316,25 +337,25 @@ export function ProductCard({
     );
   }
   return (
-    <article className="group relative grid gap-3">
+    <article className="group relative grid gap-2.5 sm:gap-3">
       <div className={cn("relative overflow-hidden bg-store-soft", aspect, radius)}>
-        <ProductImage product={product} className="transition duration-500 group-hover:scale-[1.03]" />
+        <ProductImage product={product} priority={priority} className="transition duration-500 group-hover:scale-[1.03]" />
         {service && (
-          <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-xs font-medium text-store-ink backdrop-blur">
+          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-xs font-medium text-store-ink backdrop-blur">
             <Clock className="size-3.5" /> {product.durationMinutes} min
           </span>
         )}
         {tag && (
-          <span className="absolute top-3 right-3 rounded-full bg-store-accent px-2.5 py-1 text-xs font-semibold text-store-accent-ink shadow-xs">
+          <span className="absolute top-2.5 right-2.5 rounded-full bg-store-accent px-2.5 py-1 text-xs font-semibold text-store-accent-ink shadow-xs">
             {tag}
           </span>
         )}
         {!avail ? (
-          <span className="absolute inset-x-3 bottom-3 rounded-full bg-store-ink/85 px-3 py-1.5 text-center text-xs font-medium text-store-bg">
+          <span className="absolute inset-x-2.5 bottom-2.5 rounded-full bg-store-ink/85 px-3 py-1.5 text-center text-xs font-medium text-store-bg">
             {soldOut ? (locale === "en" ? "Sold out" : "Agotado") : t("store.unavailableNow")}
           </span>
         ) : lowStock ? (
-          <span className="absolute bottom-3 left-3 rounded-full bg-store-surface/90 px-2.5 py-1 text-xs font-semibold text-store-ink backdrop-blur">
+          <span className="absolute bottom-2.5 left-2.5 rounded-full bg-store-surface/90 px-2.5 py-1 text-xs font-semibold text-store-ink backdrop-blur">
             {lowStock}
           </span>
         ) : null}
@@ -346,7 +367,7 @@ export function ProductCard({
             aria-label={en ? `Add ${product.name} to bag` : `Agregar ${product.name} al carrito`}
             title={atStockLimit ? (en ? "Max stock in bag" : "Máximo disponible en tu carrito") : (en ? "Quick add" : "Agregar al carrito")}
             className={cn(
-              "absolute right-3 bottom-3 z-10 inline-flex h-9 items-center gap-1 border border-store-rule/70 bg-store-surface/95 px-2.5 text-xs font-semibold text-store-ink shadow-sm backdrop-blur transition hover:border-store-accent hover:bg-store-accent hover:text-store-accent-ink disabled:opacity-45",
+              "absolute right-2.5 bottom-2.5 z-10 inline-flex h-10 min-w-10 items-center justify-center gap-1 border border-store-rule/70 bg-store-surface/95 px-2.5 text-xs font-semibold text-store-ink shadow-sm backdrop-blur transition active:scale-95 hover:border-store-accent hover:bg-store-accent hover:text-store-accent-ink disabled:opacity-45",
               btnRadius,
               justAdded && "border-store-accent bg-store-accent text-store-accent-ink",
             )}

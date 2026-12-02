@@ -76,8 +76,20 @@ export function PublicBooking({
   const slotsQuery = useQuery({
     queryKey: slotsQueryKey,
     queryFn: () => getSlots({ data: { shop, service: service.slug, date, staff: staffId || undefined } }),
-    staleTime: 0,
+    staleTime: 30_000,
   });
+
+  // Prefetch the next day's slots in the background so tapping tomorrow feels instant.
+  useEffect(() => {
+    const idx = days.indexOf(date);
+    const nextDay = idx >= 0 ? days[idx + 1] : days[1];
+    if (!nextDay) return;
+    void queryClient.prefetchQuery({
+      queryKey: ["slots", shop, service.slug, nextDay, staffId || ""] as const,
+      queryFn: () => getSlots({ data: { shop, service: service.slug, date: nextDay, staff: staffId || undefined } }),
+      staleTime: 30_000,
+    });
+  }, [queryClient, shop, service.slug, date, staffId, days]);
 
   const slots = slotsQuery.data?.slots ?? null;
   const loadingSlots = slotsQuery.isPending;
@@ -297,7 +309,7 @@ export function PublicBooking({
             <button
               key={day} type="button" role="radio" aria-checked={active} onClick={() => setDate(day)}
               className={cn(
-                "grid w-16 shrink-0 snap-start justify-items-center gap-0.5 rounded-2xl border py-2.5 transition",
+                "grid w-16 shrink-0 snap-start justify-items-center gap-0.5 rounded-2xl border py-2.5 transition active:scale-95",
                 active ? "border-store-accent bg-store-accent text-store-accent-ink" : "border-store-rule hover:border-store-ink",
               )}
             >
@@ -342,7 +354,7 @@ export function PublicBooking({
                         <button
                           key={slot} type="button" aria-pressed={time === slot} onClick={() => setTime(slot)}
                           className={cn(
-                            "h-10 rounded-xl border font-mono text-sm transition",
+                            "h-11 rounded-xl border font-mono text-sm transition active:scale-95",
                             time === slot ? "border-store-ink bg-store-ink text-store-bg" : "border-store-rule hover:border-store-ink",
                           )}
                         >

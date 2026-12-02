@@ -6,9 +6,9 @@ import { LanguageSwitcher, useI18n } from "../i18n";
 import { buttonRadiusClass, primaryButtonClass } from "../themes";
 import { cn } from "@/lib/utils";
 import { AnnouncementBar, StoreBrand, StoreFrame, StoreHeader, WhatsAppIcon } from "./StoreParts";
-import { CartProvider, CartTriggerButton } from "./CartContext";
+import { CartProvider, CartTriggerButton, FloatingCartBar } from "./CartContext";
 
-export function StoreLayout({ shop, slug, children }: { shop: Shop; slug: string; children: ReactNode }) {
+export function StoreLayout({ shop, slug, hideFloatingCart = false, children }: { shop: Shop; slug: string; hideFloatingCart?: boolean; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <CartProvider shop={shop} slug={slug}>
@@ -27,7 +27,7 @@ export function StoreLayout({ shop, slug, children }: { shop: Shop; slug: string
                 onClick={() => trackEvent(slug, "whatsapp_click")}
                 href={"https://wa.me/" + shop.whatsapp} target="_blank" rel="noreferrer"
                 className={cn(
-                  "inline-flex h-9 items-center gap-2 px-3.5 text-sm font-medium transition",
+                  "inline-flex h-9 items-center gap-2 px-3.5 text-sm font-medium transition active:scale-95",
                   buttonRadiusClass(shop.style?.radius),
                   primaryButtonClass(shop.style?.buttonStyle),
                 )}
@@ -37,8 +37,8 @@ export function StoreLayout({ shop, slug, children }: { shop: Shop; slug: string
             )}
           </div>
         </StoreHeader>
-        <main className="mx-auto w-[min(100%-32px,1120px)] flex-1 pb-16">{children}</main>
-        <footer className="border-t border-store-rule">
+        <main className="mx-auto w-[min(100%-32px,1120px)] flex-1 pb-24">{children}</main>
+        <footer className="border-t border-store-rule pb-safe">
           <div className="mx-auto flex w-[min(100%-32px,1120px)] flex-wrap items-center justify-between gap-3 py-6 text-sm text-store-muted">
             {shop.hideBranding ? (
               <span className="font-medium text-store-ink">{shop.name}</span>
@@ -48,6 +48,7 @@ export function StoreLayout({ shop, slug, children }: { shop: Shop; slug: string
             <Link to="/ingresar" className="underline-offset-4 hover:underline">{t("store.sellerAccess")}</Link>
           </div>
         </footer>
+        {!hideFloatingCart && <FloatingCartBar shop={shop} />}
       </StoreFrame>
     </CartProvider>
   );

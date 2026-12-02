@@ -1,5 +1,8 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, Loader2, Plus, Sparkles, X } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Copy, Eye, FileText, Loader2, MessageCircle, Palette, Plus, Sparkles, Store, Truck, X,
+  type LucideIcon,
+} from "lucide-react";
 import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
 import { PhoneCountrySelect } from "./PhoneCountrySelect";
 import phoneLabelsEs from "react-phone-number-input/locale/es";
@@ -16,8 +19,10 @@ import { emailError } from "./AuthLayout";
 import { PanelImageUpload } from "./PanelImageUpload";
 import { contrastRatio, fontChoices, getTheme, themes } from "./themes";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -392,6 +397,57 @@ const shopImages = [
 
 const accentPresets = ["#194e47", "#b4532a", "#db2763", "#714497", "#245fa3", "#0f766e", "#f2a90c", "#111111"];
 
+function DisclosureGroup({
+  title,
+  summary,
+  badge,
+  defaultOpen = false,
+  forceOpen = false,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  badge?: string;
+  defaultOpen?: boolean;
+  forceOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const isOpen = open || forceOpen;
+  return (
+    <Collapsible
+      open={isOpen}
+      onOpenChange={setOpen}
+      className="rounded-xl border bg-muted/25 transition-colors data-[state=open]:bg-card"
+    >
+      <CollapsibleTrigger asChild>
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left transition hover:bg-muted/40 sm:px-4"
+        >
+          <span className="grid min-w-0 gap-0.5">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className="truncate">{title}</span>
+              {badge && (
+                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {badge}
+                </span>
+              )}
+            </span>
+            {summary && !isOpen && (
+              <span className="truncate text-xs text-muted-foreground">{summary}</span>
+            )}
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", isOpen && "rotate-180")} />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="grid gap-4 border-t px-3.5 pt-4 pb-4 sm:px-4">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 function AppearanceGroup({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
     <div className="grid gap-3">
@@ -405,6 +461,7 @@ function AppearanceGroup({ title, text, children }: { title: string; text?: stri
 }
 
 function AccentPicker({ theme, value, onChange }: { theme: string; value: string; onChange: (value: string) => void }) {
+  const { t } = useI18n();
   const themeAccent = getTheme(theme).colors.accent;
   const current = (value || themeAccent).toLowerCase();
   const custom = Boolean(value) && !accentPresets.includes(current) && current !== themeAccent.toLowerCase();
@@ -414,14 +471,14 @@ function AccentPicker({ theme, value, onChange }: { theme: string; value: string
     active ? "outline-2 outline-offset-2 outline-foreground" : "hover:scale-105",
   );
   return (
-    <div className="flex flex-wrap items-center gap-2.5" role="radiogroup" aria-label="Color principal">
-      <button type="button" role="radio" aria-checked={!value} onClick={() => onChange("")} title="Color del tema"
+    <div className="flex flex-wrap items-center gap-2.5" role="radiogroup" aria-label={t("profile.accent")}>
+      <button type="button" role="radio" aria-checked={!value} onClick={() => onChange("")} title={t("profile.fromTheme")}
         className={cn(swatch(!value), "inline-flex h-9 w-auto items-center gap-1 px-3.5 text-xs font-semibold whitespace-nowrap hover:scale-100")}
         style={{ background: themeAccent, color: getTheme(theme).colors.accentInk }}
       >
-        {!value && <Check className="size-3.5" strokeWidth={3} />} Del tema
+        {!value && <Check className="size-3.5" strokeWidth={3} />} {t("profile.fromTheme")}
       </button>
-      <span className="h-6 w-px bg-border" aria-hidden="true" />
+      <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
       {accentPresets.filter((color) => color !== themeAccent.toLowerCase()).map((color) => {
         const active = Boolean(value) && current === color;
         return (
@@ -432,13 +489,13 @@ function AccentPicker({ theme, value, onChange }: { theme: string; value: string
           </button>
         );
       })}
-      <label title="Elegir otro color"
+      <label title={t("profile.pickOtherColor")}
         className={cn(swatch(custom), "cursor-pointer overflow-hidden",
           !custom && "bg-[conic-gradient(from_90deg,#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#d946ef,#f43f5e)]")}
         style={custom ? { background: current } : undefined}
       >
         {custom ? <Check className="size-4 text-white mix-blend-difference" strokeWidth={3} /> : <Plus className="size-4 text-white drop-shadow" strokeWidth={3} />}
-        <input type="color" value={current} onChange={(event) => onChange(event.target.value)} className="sr-only" aria-label="Elegir otro color" />
+        <input type="color" value={current} onChange={(event) => onChange(event.target.value)} className="sr-only" aria-label={t("profile.pickOtherColor")} />
       </label>
       {value && <span className="font-mono text-xs text-muted-foreground uppercase">{value}</span>}
     </div>
@@ -484,8 +541,25 @@ function AppearanceFields({ draft, set, setUploading }: {
   const effInk = style.inkColor || baseTheme.colors.ink;
   const lowContrast = Boolean(style.bgColor || style.inkColor) && contrastRatio(effBg, effInk) < 4.5;
 
+  const fontLabel = fontChoices.find((c) => c.value === (style.font || ""))?.label;
+  const customColorCount = [style.bgColor, style.surfaceColor, style.inkColor].filter(Boolean).length;
+  const typoSummary = [
+    style.font ? fontLabel : (en ? "Theme font" : "Fuente del tema"),
+    customColorCount > 0 ? (en ? `${customColorCount} custom color${customColorCount > 1 ? "s" : ""}` : `${customColorCount} color${customColorCount > 1 ? "es" : ""} personalizado${customColorCount > 1 ? "s" : ""}`) : (en ? "Theme colors" : "Colores del tema"),
+  ].join(" · ");
+
+  const heroLabel = style.heroLayout === "center" ? (en ? "Centered" : "Centrada") : style.heroLayout === "compact" ? (en ? "Compact" : "Compacta") : (en ? "Left" : "Izquierda");
+  const catalogLabel = style.catalogLayout === "list" ? (en ? "List" : "Lista") : (en ? "Grid" : "Cuadrícula");
+  const radiusLabel = style.radius === "sharp" ? (en ? "Sharp" : "Rectos") : style.radius === "pill" ? (en ? "Rounded" : "Redondos") : (en ? "Soft" : "Suaves");
+  const layoutSummary = `${heroLabel} · ${catalogLabel} · ${radiusLabel}`;
+
+  const extrasSummary = [
+    style.announcement?.trim() ? `“${style.announcement.trim()}”` : null,
+    draft.hideBranding ? (en ? "Vitrina branding hidden" : "Sin marca de Vitrina") : null,
+  ].filter(Boolean).join(" · ") || (en ? "Announcement bar & footer branding" : "Barra de anuncio y marca del pie");
+
   return (
-    <div className="grid gap-7">
+    <div className="grid gap-6">
       <AppearanceGroup title={t("profile.theme")} text={t("profile.themeDesc")}>
         <ThemePicker value={draft.theme} onChange={(theme) => set({ theme })} />
       </AppearanceGroup>
@@ -494,190 +568,13 @@ function AppearanceFields({ draft, set, setUploading }: {
         <AccentPicker theme={draft.theme} value={draft.accentColor} onChange={(accentColor) => set({ accentColor })} />
       </AppearanceGroup>
 
-      <AppearanceGroup
-        title={en ? "Typography" : "Tipografía"}
-        text={en ? "Heading font for your shop name and section titles." : "Fuente de títulos para tu nombre y secciones."}
-      >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={en ? "Typography" : "Tipografía"}>
-          {fontChoices.map((choice) => {
-            const active = (style.font || "") === choice.value;
-            return (
-              <button
-                key={choice.value || "default"} type="button" role="radio" aria-checked={active}
-                onClick={() => setStyle({ font: choice.value })}
-                className={cn(
-                  "flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition",
-                  active ? "border-primary bg-primary/5 font-semibold" : "border-border bg-card hover:border-foreground/30",
-                )}
-              >
-                <span style={choice.family ? { fontFamily: choice.family } : undefined}>
-                  {choice.value === "" ? (en ? "Theme default" : "Del tema") : choice.label}
-                </span>
-                {active && <Check className="size-3.5 text-primary" strokeWidth={3} />}
-              </button>
-            );
-          })}
-        </div>
-      </AppearanceGroup>
-
-      <AppearanceGroup
-        title={en ? "Custom colors" : "Colores personalizados"}
-        text={en ? "Optional overrides on top of the selected theme." : "Ajustes opcionales sobre el tema elegido."}
-      >
-        <div className="grid gap-3 sm:grid-cols-3">
-          {([
-            ["bgColor", en ? "Background" : "Fondo", baseTheme.colors.bg],
-            ["surfaceColor", en ? "Cards" : "Tarjetas", baseTheme.colors.surface],
-            ["inkColor", en ? "Text" : "Texto", baseTheme.colors.ink],
-          ] as const).map(([key, label, fallback]) => {
-            const current = style[key] || "";
-            return (
-              <div key={key} className="flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2">
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <span className="relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15" style={{ background: current || fallback }}>
-                    <input
-                      type="color" value={current || fallback} aria-label={label}
-                      onChange={(e) => setStyle({ [key]: e.target.value })}
-                      className="absolute inset-0 cursor-pointer opacity-0"
-                    />
-                  </span>
-                  <span className="grid">
-                    <span className="text-xs font-medium">{label}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground uppercase">{current || (en ? "Theme" : "Tema")}</span>
-                  </span>
-                </label>
-                {current && (
-                  <button type="button" onClick={() => setStyle({ [key]: "" })} aria-label="Reset" className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {lowContrast && (
-          <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {en
-              ? "Low contrast between background and text. Consider darkening or lightening one of them for readability."
-              : "Poco contraste entre el fondo y el texto. Considerá oscurecer o aclarar uno para facilitar la lectura."}
-          </p>
-        )}
-      </AppearanceGroup>
-
-      <AppearanceGroup
-        title={en ? "Layout & shape" : "Diseño y forma"}
-        text={en ? "Control how your header, cards, and buttons look." : "Elegí cómo se ven tu portada, tarjetas y botones."}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{en ? "Header layout" : "Portada"}</span>
-            <PillGroup
-              label={en ? "Header layout" : "Portada"}
-              value={style.heroLayout || ""}
-              onChange={(heroLayout) => setStyle({ heroLayout })}
-              options={[
-                { value: "", label: en ? "Left" : "Izquierda" },
-                { value: "center", label: en ? "Centered" : "Centrada" },
-                { value: "compact", label: en ? "Compact" : "Compacta" },
-              ]}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{en ? "Catalog view" : "Catálogo"}</span>
-            <PillGroup
-              label={en ? "Catalog view" : "Catálogo"}
-              value={style.catalogLayout || ""}
-              onChange={(catalogLayout) => setStyle({ catalogLayout })}
-              options={[
-                { value: "", label: en ? "Grid" : "Cuadrícula" },
-                { value: "list", label: en ? "List" : "Lista" },
-              ]}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{en ? "Corners" : "Bordes"}</span>
-            <PillGroup
-              label={en ? "Corners" : "Bordes"}
-              value={style.radius || ""}
-              onChange={(radius) => setStyle({ radius })}
-              options={[
-                { value: "sharp", label: en ? "Sharp" : "Rectos" },
-                { value: "", label: en ? "Soft" : "Suaves" },
-                { value: "pill", label: en ? "Rounded" : "Redondos" },
-              ]}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">{en ? "Buttons" : "Botones"}</span>
-            <PillGroup
-              label={en ? "Buttons" : "Botones"}
-              value={style.buttonStyle || ""}
-              onChange={(buttonStyle) => setStyle({ buttonStyle })}
-              options={[
-                { value: "", label: en ? "Solid" : "Sólido" },
-                { value: "outline", label: en ? "Outline" : "Contorno" },
-                { value: "soft", label: en ? "Soft" : "Suave" },
-              ]}
-            />
-          </div>
-          {style.catalogLayout !== "list" && (
-            <div className="grid gap-1.5 sm:col-span-2">
-              <span className="text-xs font-medium text-muted-foreground">{en ? "Card image ratio" : "Proporción de fotos"}</span>
-              <PillGroup
-                label={en ? "Card image ratio" : "Proporción de fotos"}
-                value={style.cardAspect || ""}
-                onChange={(cardAspect) => setStyle({ cardAspect })}
-                options={[
-                  { value: "", label: en ? "Portrait (4:5)" : "Vertical (4:5)" },
-                  { value: "1/1", label: en ? "Square (1:1)" : "Cuadrada (1:1)" },
-                  { value: "4/3", label: en ? "Landscape (4:3)" : "Horizontal (4:3)" },
-                ]}
-              />
-            </div>
-          )}
-        </div>
-      </AppearanceGroup>
-
-      <AppearanceGroup
-        title={en ? "Announcement bar" : "Barra de anuncio"}
-        text={en ? "Optional banner at the top of your storefront." : "Franja opcional en la parte superior de tu tienda."}
-      >
-        <Field label={en ? "Message" : "Mensaje"} optional counter={{ value: (style.announcement ?? "").length, max: 140 }}>
-          <Input
-            value={style.announcement ?? ""} maxLength={140} className="h-10"
-            placeholder={en ? "Free shipping on orders over $30" : "Envío gratis en pedidos mayores a $30"}
-            onChange={(e) => setStyle({ announcement: e.target.value })}
-          />
-        </Field>
-      </AppearanceGroup>
-
-      <AppearanceGroup
-        title={en ? "Storefront branding" : "Marca en el pie de tienda"}
-        text={en ? "Remove the 'Made with Vitrina' badge from your public storefront footer." : "Quitá el sello «Hecho con vitrina» del pie de tu tienda pública."}
-      >
-        <div className="flex items-center justify-between gap-4 rounded-xl border bg-muted/30 px-4 py-3">
-          <div className="grid gap-0.5">
-            <span className="text-sm font-medium">
-              {en ? "Hide Vitrina branding" : "Quitar marca de Vitrina"}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {en ? "Only your shop name will appear in the storefront footer." : "Solo se mostrará el nombre de tu tienda en el pie."}
-            </span>
-          </div>
-          <Switch
-            checked={draft.hideBranding}
-            onCheckedChange={(hideBranding) => set({ hideBranding })}
-          />
-        </div>
-      </AppearanceGroup>
-
       <AppearanceGroup title={t("profile.images")} text={t("profile.imagesDesc")}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
           {shopImages.map(({ key, variant, label, hint }) => (
             <div key={key} className="grid content-start gap-2">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-medium">{label}</span>
-                <span className="truncate text-xs text-muted-foreground">{hint}</span>
+                <span className="text-sm font-medium">{variant === "logo" ? t("profile.logo") : t("profile.background")}</span>
+                <span className="truncate text-xs text-muted-foreground">{variant === "logo" ? t("profile.logoHint") : t("profile.backgroundHint")}</span>
               </div>
               <PanelImageUpload
                 label={label} value={draft[key]} variant={variant}
@@ -700,6 +597,197 @@ function AppearanceFields({ draft, set, setUploading }: {
           </div>
         )}
       </AppearanceGroup>
+
+      <div className="grid gap-2.5 border-t pt-5">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {en ? "Fine-tune style" : "Ajustes avanzados"}
+        </p>
+
+        <DisclosureGroup
+          title={en ? "Typography & custom colors" : "Tipografía y colores"}
+          summary={typoSummary}
+          badge={lowContrast ? (en ? "Low contrast" : "Poco contraste") : undefined}
+          forceOpen={lowContrast}
+        >
+          <AppearanceGroup
+            title={en ? "Heading font" : "Tipografía de títulos"}
+            text={en ? "Font for your shop name and section titles." : "Fuente para tu nombre y secciones."}
+          >
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={en ? "Typography" : "Tipografía"}>
+              {fontChoices.map((choice) => {
+                const active = (style.font || "") === choice.value;
+                return (
+                  <button
+                    key={choice.value || "default"} type="button" role="radio" aria-checked={active}
+                    onClick={() => setStyle({ font: choice.value })}
+                    className={cn(
+                      "flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition",
+                      active ? "border-primary bg-primary/5 font-semibold" : "border-border bg-card hover:border-foreground/30",
+                    )}
+                  >
+                    <span className="truncate" style={choice.family ? { fontFamily: choice.family } : undefined}>
+                      {choice.value === "" ? (en ? "Theme default" : "Del tema") : choice.label}
+                    </span>
+                    {active && <Check className="size-3.5 shrink-0 text-primary" strokeWidth={3} />}
+                  </button>
+                );
+              })}
+            </div>
+          </AppearanceGroup>
+
+          <AppearanceGroup
+            title={en ? "Custom colors" : "Colores personalizados"}
+            text={en ? "Optional overrides on top of the selected theme." : "Ajustes opcionales sobre el tema elegido."}
+          >
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {([
+                ["bgColor", en ? "Background" : "Fondo", baseTheme.colors.bg],
+                ["surfaceColor", en ? "Cards" : "Tarjetas", baseTheme.colors.surface],
+                ["inkColor", en ? "Text" : "Texto", baseTheme.colors.ink],
+              ] as const).map(([key, label, fallback]) => {
+                const current = style[key] || "";
+                return (
+                  <div key={key} className="flex items-center justify-between gap-2 rounded-xl border bg-background/60 px-3 py-2">
+                    <label className="flex cursor-pointer items-center gap-2.5">
+                      <span className="relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15" style={{ background: current || fallback }}>
+                        <input
+                          type="color" value={current || fallback} aria-label={label}
+                          onChange={(e) => setStyle({ [key]: e.target.value })}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        />
+                      </span>
+                      <span className="grid">
+                        <span className="text-xs font-medium">{label}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground uppercase">{current || (en ? "Theme" : "Tema")}</span>
+                      </span>
+                    </label>
+                    {current && (
+                      <button type="button" onClick={() => setStyle({ [key]: "" })} aria-label="Reset" className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {lowContrast && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {en
+                  ? "Low contrast between background and text. Consider darkening or lightening one of them for readability."
+                  : "Poco contraste entre el fondo y el texto. Considerá oscurecer o aclarar uno para facilitar la lectura."}
+              </p>
+            )}
+          </AppearanceGroup>
+        </DisclosureGroup>
+
+        <DisclosureGroup
+          title={en ? "Layout & shape" : "Diseño y forma"}
+          summary={layoutSummary}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{en ? "Header layout" : "Portada"}</span>
+              <PillGroup
+                label={en ? "Header layout" : "Portada"}
+                value={style.heroLayout || ""}
+                onChange={(heroLayout) => setStyle({ heroLayout })}
+                options={[
+                  { value: "", label: en ? "Left" : "Izquierda" },
+                  { value: "center", label: en ? "Centered" : "Centrada" },
+                  { value: "compact", label: en ? "Compact" : "Compacta" },
+                ]}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{en ? "Catalog view" : "Catálogo"}</span>
+              <PillGroup
+                label={en ? "Catalog view" : "Catálogo"}
+                value={style.catalogLayout || ""}
+                onChange={(catalogLayout) => setStyle({ catalogLayout })}
+                options={[
+                  { value: "", label: en ? "Grid" : "Cuadrícula" },
+                  { value: "list", label: en ? "List" : "Lista" },
+                ]}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{en ? "Corners" : "Bordes"}</span>
+              <PillGroup
+                label={en ? "Corners" : "Bordes"}
+                value={style.radius || ""}
+                onChange={(radius) => setStyle({ radius })}
+                options={[
+                  { value: "sharp", label: en ? "Sharp" : "Rectos" },
+                  { value: "", label: en ? "Soft" : "Suaves" },
+                  { value: "pill", label: en ? "Rounded" : "Redondos" },
+                ]}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{en ? "Buttons" : "Botones"}</span>
+              <PillGroup
+                label={en ? "Buttons" : "Botones"}
+                value={style.buttonStyle || ""}
+                onChange={(buttonStyle) => setStyle({ buttonStyle })}
+                options={[
+                  { value: "", label: en ? "Solid" : "Sólido" },
+                  { value: "outline", label: en ? "Outline" : "Contorno" },
+                  { value: "soft", label: en ? "Soft" : "Suave" },
+                ]}
+              />
+            </div>
+            {style.catalogLayout !== "list" && (
+              <div className="grid gap-1.5 sm:col-span-2">
+                <span className="text-xs font-medium text-muted-foreground">{en ? "Card image ratio" : "Proporción de fotos"}</span>
+                <PillGroup
+                  label={en ? "Card image ratio" : "Proporción de fotos"}
+                  value={style.cardAspect || ""}
+                  onChange={(cardAspect) => setStyle({ cardAspect })}
+                  options={[
+                    { value: "", label: en ? "Portrait (4:5)" : "Vertical (4:5)" },
+                    { value: "1/1", label: en ? "Square (1:1)" : "Cuadrada (1:1)" },
+                    { value: "4/3", label: en ? "Landscape (4:3)" : "Horizontal (4:3)" },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+        </DisclosureGroup>
+
+        <DisclosureGroup
+          title={en ? "Announcement & branding" : "Anuncio y marca"}
+          summary={extrasSummary}
+          badge={style.announcement?.trim() ? (en ? "Active" : "Activa") : undefined}
+        >
+          <Field
+            label={en ? "Announcement bar" : "Barra de anuncio"}
+            optional
+            hint={en ? "Optional banner at the top of your storefront." : "Franja opcional en la parte superior de tu tienda."}
+            counter={{ value: (style.announcement ?? "").length, max: 140 }}
+          >
+            <Input
+              value={style.announcement ?? ""} maxLength={140} className="h-10"
+              placeholder={en ? "Free shipping on orders over $30" : "Envío gratis en pedidos mayores a $30"}
+              onChange={(e) => setStyle({ announcement: e.target.value })}
+            />
+          </Field>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border bg-muted/30 px-3.5 py-3">
+            <div className="grid gap-0.5">
+              <span className="text-sm font-medium">
+                {en ? "Hide Vitrina branding" : "Quitar marca de Vitrina"}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {en ? "Only your shop name will appear in the storefront footer." : "Solo se mostrará el nombre de tu tienda en el pie."}
+              </span>
+            </div>
+            <Switch
+              checked={draft.hideBranding}
+              onCheckedChange={(hideBranding) => set({ hideBranding })}
+            />
+          </div>
+        </DisclosureGroup>
+      </div>
     </div>
   );
 }
@@ -890,11 +978,11 @@ function CommerceFields({ draft, set }: { draft: ProfileDraft; set: SetDraft }) 
           <span className="text-xs font-medium text-muted-foreground">
             {en ? "Add another payment method (optional)" : "Agregar otro método personalizado (opcional)"}
           </span>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Input
               value={customMethod}
               maxLength={40}
-              className="h-9 max-w-xs"
+              className="h-9 min-w-0 flex-1 sm:max-w-xs"
               placeholder={en ? "e.g. Zelle, Apple Pay, Wompi" : "Ej. Chivo Wallet, Wompi, SINPE, Zelle"}
               onChange={(e) => setCustomMethod(e.target.value)}
               onKeyDown={(e) => {
@@ -904,7 +992,7 @@ function CommerceFields({ draft, set }: { draft: ProfileDraft; set: SetDraft }) 
                 }
               }}
             />
-            <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={!customMethod.trim() || draft.paymentMethods.length >= 12} onClick={addCustom}>
+            <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-full" disabled={!customMethod.trim() || draft.paymentMethods.length >= 12} onClick={addCustom}>
               <Plus className="size-3.5" /> {en ? "Add" : "Agregar"}
             </Button>
           </div>
@@ -982,25 +1070,25 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
             )}
           </div>
           {draft.days.map((day, index) => (
-            <div key={index} className={cn("grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 sm:grid-cols-[140px_1fr]", day.open ? "bg-card" : "bg-transparent")}>
-              <label className="flex cursor-pointer items-center gap-3 pt-1.5">
+            <div key={index} className={cn("grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 sm:grid-cols-[140px_1fr]", day.open ? "bg-muted/35 sm:bg-card" : "bg-transparent")}>
+              <label className="flex cursor-pointer items-center gap-3 pt-1">
                 <Switch checked={day.open} onCheckedChange={(open) => setDay(index, { open })} aria-label={weekdays[index]} />
                 <span className={cn("text-sm font-medium", !day.open && "text-muted-foreground")}>{weekdays[index]}</span>
               </label>
               {day.open ? (
                 <div className="col-span-2 grid gap-2 sm:col-span-1">
                   {day.blocks.map((block, bIdx) => (
-                    <div key={bIdx} className="flex flex-wrap items-center gap-2">
-                      <Input type="time" step={900} value={block.open} onChange={(e) => setBlock(index, bIdx, { open: e.target.value })} aria-label={weekdays[index]} className="h-9 w-32" aria-invalid={errors.days?.[index] ? true : undefined} />
-                      <span className="text-sm text-muted-foreground">{t("profile.to")}</span>
-                      <Input type="time" step={900} value={block.close} onChange={(e) => setBlock(index, bIdx, { close: e.target.value })} aria-label={weekdays[index]} className="h-9 w-32" aria-invalid={errors.days?.[index] ? true : undefined} />
+                    <div key={bIdx} className="flex items-center gap-1.5 sm:gap-2">
+                      <Input type="time" step={900} value={block.open} onChange={(e) => setBlock(index, bIdx, { open: e.target.value })} aria-label={weekdays[index]} className="h-9 min-w-0 flex-1 bg-card sm:w-32 sm:flex-none" aria-invalid={errors.days?.[index] ? true : undefined} />
+                      <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">{t("profile.to")}</span>
+                      <Input type="time" step={900} value={block.close} onChange={(e) => setBlock(index, bIdx, { close: e.target.value })} aria-label={weekdays[index]} className="h-9 min-w-0 flex-1 bg-card sm:w-32 sm:flex-none" aria-invalid={errors.days?.[index] ? true : undefined} />
                       {bIdx === day.blocks.length - 1 && day.blocks.length < 4 && (
-                        <Button type="button" variant="ghost" size="icon-xs" className="rounded-full" title={en ? "Add shift" : "Agregar turno"} onClick={() => addBlock(index)}>
+                        <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full" title={en ? "Add shift" : "Agregar turno"} onClick={() => addBlock(index)}>
                           <Plus className="size-3.5" />
                         </Button>
                       )}
                       {day.blocks.length > 1 && (
-                        <Button type="button" variant="ghost" size="icon-xs" className="rounded-full text-muted-foreground hover:text-destructive" title={en ? "Remove shift" : "Quitar turno"} onClick={() => removeBlock(index, bIdx)}>
+                        <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full text-muted-foreground hover:text-destructive" title={en ? "Remove shift" : "Quitar turno"} onClick={() => removeBlock(index, bIdx)}>
                           <X className="size-3.5" />
                         </Button>
                       )}
@@ -1009,14 +1097,16 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
                   {errors.days?.[index] && <span className="text-xs font-medium text-destructive">{errors.days[index]}</span>}
                 </div>
               ) : (
-                <span className="pt-1.5 text-right text-sm text-muted-foreground sm:text-left">{t("profile.closed")}</span>
+                <span className="pt-1 text-right text-sm text-muted-foreground sm:text-left">{t("profile.closed")}</span>
               )}
             </div>
           ))}
           {errors.hours && <p className="text-sm font-medium text-destructive">{errors.hours}</p>}
-          <BookingConfigEditor config={draft.bookingConfig} onChange={(bookingConfig) => set({ bookingConfig })} />
-          <StaffEditor staff={draft.staff} services={services} error={errors.staff} onChange={(staff) => set({ staff })} />
-          <BlockedDatesEditor dates={draft.blockedDates} onChange={(blockedDates) => set({ blockedDates })} />
+          <div className="mt-4 grid gap-2.5 border-t pt-4">
+            <BookingConfigEditor config={draft.bookingConfig} onChange={(bookingConfig) => set({ bookingConfig })} />
+            <StaffEditor staff={draft.staff} services={services} error={errors.staff} onChange={(staff) => set({ staff })} />
+            <BlockedDatesEditor dates={draft.blockedDates} onChange={(blockedDates) => set({ blockedDates })} />
+          </div>
         </div>
       )}
     </div>
@@ -1027,14 +1117,20 @@ function BookingConfigEditor({ config, onChange }: { config: BookingConfig; onCh
   const { locale } = useI18n();
   const en = locale === "en";
   const patch = (p: Partial<BookingConfig>) => onChange({ ...config, ...p });
+  const leadHours = (config.leadTimeMinutes ?? 60) >= 60 ? `${Math.round((config.leadTimeMinutes ?? 60) / 60)}h` : `${config.leadTimeMinutes}m`;
+  const summary = [
+    config.bufferMinutes ? `${config.bufferMinutes}m ${en ? "buffer" : "pausa"}` : null,
+    `${leadHours} ${en ? "notice" : "anticipación"}`,
+    config.reminderHoursBefore ? `${en ? "Reminder" : "Recordatorio"} ${config.reminderHoursBefore}h` : (en ? "No reminders" : "Sin recordatorios"),
+  ].filter(Boolean).join(" · ");
   return (
-    <div className="mt-4 grid gap-3 border-t pt-4">
-      <div className="grid gap-0.5">
-        <span className="text-sm font-medium">{en ? "Agenda rules & automatic reminders" : "Reglas de agenda y recordatorios automáticos"}</span>
-        <span className="text-xs text-muted-foreground">
-          {en ? "Customize buffers, advance notice, self-service cancellation window, and email reminders." : "Configurá pausas entre citas, anticipación, cancelación por enlace y recordatorios por correo."}
-        </span>
-      </div>
+    <DisclosureGroup
+      title={en ? "Agenda rules & automatic reminders" : "Reglas de agenda y recordatorios"}
+      summary={summary}
+    >
+      <p className="text-xs text-muted-foreground">
+        {en ? "Customize buffers, advance notice, self-service cancellation window, and email reminders." : "Configurá pausas entre citas, anticipación, cancelación por enlace y recordatorios por correo."}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={en ? "Buffer between appointments" : "Descanso entre citas"}>
           <FormSelect
@@ -1123,7 +1219,7 @@ function BookingConfigEditor({ config, onChange }: { config: BookingConfig; onCh
           />
         </Field>
       </div>
-    </div>
+    </DisclosureGroup>
   );
 }
 
@@ -1161,33 +1257,31 @@ function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[
   };
 
   return (
-    <div className="mt-4 grid gap-3 border-t pt-4">
-      <div className="grid gap-0.5">
-        <span className="text-sm font-medium">
-          {en ? "Specialists / Stations" : "Especialistas / Estaciones"}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {en ? "Optional. Add stylists, barbers, or booths so each has an independent agenda." : "Opcional. Agregá personas o cabinas para llevar agendas independientes por especialista."}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input value={newName} onChange={(e) => setNewName(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Name (e.g. Ana)" : "Nombre (ej. Ana o Silla 1)"} maxLength={80} className="h-9 flex-1 min-w-36" />
-        <Input value={newRole} onChange={(e) => setNewRole(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Role (optional)" : "Rol (opcional)"} maxLength={60} className="h-9 w-40" />
-        <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={!newName.trim() || staff.length >= maxStaff} onClick={add}>
+    <DisclosureGroup
+      title={en ? "Specialists / Stations" : "Especialistas / Estaciones"}
+      summary={staff.length === 0 ? (en ? "Optional independent agendas" : "Agendas independientes por persona o cabina") : staff.map((m) => m.name).join(", ")}
+      badge={staff.length > 0 ? String(staff.length) : undefined}
+      forceOpen={Boolean(error)}
+    >
+      <p className="text-xs text-muted-foreground">
+        {en ? "Optional. Add stylists, barbers, or booths so each has an independent agenda." : "Opcional. Agregá personas o cabinas para llevar agendas independientes por especialista."}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem_auto] sm:items-center">
+        <Input value={newName} onChange={(e) => setNewName(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Name (e.g. Ana)" : "Nombre (ej. Ana o Silla 1)"} maxLength={80} className="h-9" />
+        <Input value={newRole} onChange={(e) => setNewRole(e.target.value)} disabled={staff.length >= maxStaff} placeholder={en ? "Role (optional)" : "Rol (opcional)"} maxLength={60} className="h-9" />
+        <Button type="button" variant="outline" size="sm" className="w-full rounded-full sm:w-auto" disabled={!newName.trim() || staff.length >= maxStaff} onClick={add}>
           <Plus className="size-3.5" /> {en ? "Add" : "Agregar"}
         </Button>
       </div>
       {staff.length > 0 && (
         <div className="grid gap-2">
           {staff.map((m) => (
-            <div key={m.id} className="grid gap-2.5 rounded-xl border bg-card p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
-                  <Switch checked={m.active} onCheckedChange={(active) => update(m.id, { active })} aria-label={m.name} />
-                  <Input value={m.name} onChange={(e) => update(m.id, { name: e.target.value })} maxLength={80} className="h-8 w-40 text-sm font-medium" />
-                  <Input value={m.role ?? ""} onChange={(e) => update(m.id, { role: e.target.value })} placeholder={en ? "Role" : "Rol"} maxLength={60} className="h-8 w-36 text-sm" />
-                </div>
-                <Button type="button" variant="ghost" size="icon-xs" className="rounded-full text-muted-foreground hover:text-destructive" onClick={() => onChange(staff.filter((item) => item.id !== m.id))}>
+            <div key={m.id} className="grid gap-2.5 rounded-xl border bg-background/60 p-3">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_9rem_auto]">
+                <Switch checked={m.active} onCheckedChange={(active) => update(m.id, { active })} aria-label={m.name} />
+                <Input value={m.name} onChange={(e) => update(m.id, { name: e.target.value })} maxLength={80} className="h-8 min-w-0 bg-card text-sm font-medium" />
+                <Input value={m.role ?? ""} onChange={(e) => update(m.id, { role: e.target.value })} placeholder={en ? "Role" : "Rol"} maxLength={60} className="col-span-3 h-8 min-w-0 bg-card text-sm sm:col-span-1" />
+                <Button type="button" variant="ghost" size="icon-xs" className="col-start-3 row-start-1 rounded-full text-muted-foreground hover:text-destructive sm:col-start-4" onClick={() => onChange(staff.filter((item) => item.id !== m.id))}>
                   <X className="size-3.5" />
                 </Button>
               </div>
@@ -1223,7 +1317,7 @@ function StaffEditor({ staff, services, error, onChange }: { staff: StaffMember[
         </div>
       )}
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-    </div>
+    </DisclosureGroup>
   );
 }
 
@@ -1237,21 +1331,22 @@ function BlockedDatesEditor({ dates, onChange }: { dates: string[]; onChange: (d
     setNextDate("");
   };
   return (
-    <div className="mt-4 grid gap-3 border-t pt-4">
-      <div className="grid gap-0.5">
-        <span className="text-sm font-medium">{en ? "Blocked dates / Days off" : "Días libres / Fechas bloqueadas"}</span>
-        <span className="text-xs text-muted-foreground">{en ? "Holidays or days you won't accept online bookings." : "Feriados o días en los que no recibirás citas en línea."}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <DatePicker value={nextDate} onChange={setNextDate} locale={locale} className="h-9 w-48" />
-        <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={!nextDate || dates.length >= 60} onClick={add}>
-          <Plus className="size-3.5" /> {en ? "Block date" : "Bloquear fecha"}
+    <DisclosureGroup
+      title={en ? "Blocked dates / Days off" : "Días libres / Fechas bloqueadas"}
+      summary={dates.length === 0 ? (en ? "Holidays or unavailable days" : "Feriados o días sin atención") : dates.slice(0, 3).join(", ") + (dates.length > 3 ? ` +${dates.length - 3}` : "")}
+      badge={dates.length > 0 ? String(dates.length) : undefined}
+    >
+      <p className="text-xs text-muted-foreground">{en ? "Holidays or days you won't accept online bookings." : "Feriados o días en los que no recibirás citas en línea."}</p>
+      <div className="flex items-center gap-2">
+        <DatePicker value={nextDate} onChange={setNextDate} locale={locale} className="h-9 min-w-0 flex-1 sm:w-48 sm:flex-none" />
+        <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-full" disabled={!nextDate || dates.length >= 60} onClick={add}>
+          <Plus className="size-3.5" /> {en ? "Block date" : "Bloquear"}
         </Button>
       </div>
       {dates.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {dates.map((d) => (
-            <span key={d} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 font-mono text-xs">
+            <span key={d} className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 font-mono text-xs">
               {d}
               <button type="button" onClick={() => onChange(dates.filter((item) => item !== d))} aria-label={d} className="rounded-full p-0.5 text-muted-foreground hover:text-destructive">
                 <X className="size-3" />
@@ -1260,7 +1355,7 @@ function BlockedDatesEditor({ dates, onChange }: { dates: string[]; onChange: (d
           ))}
         </div>
       )}
-    </div>
+    </DisclosureGroup>
   );
 }
 
@@ -1383,9 +1478,50 @@ function previewShop(draft: ProfileDraft, products: Product[]) {
   return { ...fromDraft(draft), products };
 }
 
+type ProfileTab = "identidad" | "apariencia" | "contacto" | "comercio" | "politicas" | "reservas";
+
+function MobilePreviewSheet({
+  open,
+  onOpenChange,
+  draft,
+  products,
+  slug,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  draft: ProfileDraft;
+  products: Product[];
+  slug: string;
+}) {
+  const { locale, t } = useI18n();
+  const en = locale === "en";
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="max-h-[90svh] gap-0 p-0 lg:hidden">
+        <div className="flex flex-col items-center border-b px-5 pt-3 pb-3.5">
+          <span className="mb-2.5 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+          <div className="w-full pr-8">
+            <SheetTitle className="text-lg">{t("profile.preview")}</SheetTitle>
+            <SheetDescription className="truncate font-mono text-xs">
+              /tienda/{slug || (en ? "your-shop" : "tu-tienda")}
+            </SheetDescription>
+          </div>
+        </div>
+        <div className="overflow-y-auto px-4 pt-4 pb-6">
+          <StorefrontPreview shop={previewShop(draft, products)} slug={slug} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 export function ProfileEditor({ shop }: { shop: PanelShop }) {
+  const { locale, t } = useI18n();
+  const en = locale === "en";
   const initial = useMemo(() => toDraft(shop), [shop]);
   const [draft, setDraft] = useState(initial);
+  const [activeTab, setActiveTab] = useState<ProfileTab>("identidad");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [uploading, setUploading] = useState(false);
   const { run, pending } = usePanelAction();
@@ -1394,47 +1530,147 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const set: SetDraft = (patch) => setDraft((current) => ({ ...current, ...patch }));
 
+  const tabHasError: Record<ProfileTab, boolean> = {
+    identidad: Boolean(errors.name || errors.description),
+    apariencia: false,
+    contacto: Boolean(errors.whatsapp || errors.instagram || errors.tiktok),
+    comercio: false,
+    politicas: Boolean(errors.faqs),
+    reservas: Boolean(errors.hours || errors.days || errors.staff),
+  };
+
+  const tabs: { id: ProfileTab; label: string; icon: LucideIcon }[] = [
+    { id: "identidad", label: t("profile.identity"), icon: Store },
+    { id: "apariencia", label: t("profile.appearance"), icon: Palette },
+    { id: "contacto", label: en ? "Contact" : "Contacto", icon: MessageCircle },
+    { id: "comercio", label: en ? "Delivery & pay" : "Entregas y pagos", icon: Truck },
+    { id: "politicas", label: en ? "Policies & FAQs" : "Políticas y FAQs", icon: FileText },
+    { id: "reservas", label: en ? "Bookings" : "Reservas", icon: CalendarDays },
+  ];
+
+  const accentDot = draft.accentColor || getTheme(draft.theme).colors.accent;
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (uploading || pending) return;
     if (hasErrors(errors)) {
       setShowErrors(true);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      const firstErrorTab = tabs.find((tab) => tabHasError[tab.id])?.id;
+      if (firstErrorTab && firstErrorTab !== activeTab) {
+        setActiveTab(firstErrorTab);
+      }
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()),
+      );
       return;
     }
     const profile = fromDraft(draft);
-    if (await run({ action: "editar-tienda", shopSlug: shop.slug, profile }, "Tienda actualizada")) {
+    if (await run({ action: "editar-tienda", shopSlug: shop.slug, profile }, t("profile.updated"))) {
       setShowErrors(false);
       setDraft(toDraft(profile));
     }
   }
 
   return (
-    <form onSubmit={save} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <fieldset disabled={pending || uploading} className="grid min-w-0 gap-5">
-        <FormSection title="Identidad" text="Lo primero que ven tus clientes al abrir tu enlace.">
-          <IdentityFields draft={draft} set={set} errors={visibleErrors} />
-        </FormSection>
-        <FormSection title="Apariencia">
-          <AppearanceFields draft={draft} set={set} setUploading={setUploading} />
-        </FormSection>
-        <FormSection title="Contacto y redes" text="Aparecen como botones en tu tienda.">
-          <ContactFields draft={draft} set={set} errors={visibleErrors} />
-        </FormSection>
-        <FormSection title="Entregas y métodos de pago" text="Definí cómo entregás tus pedidos y qué formas de pago aceptás.">
-          <CommerceFields draft={draft} set={set} />
-        </FormSection>
-        <FormSection title="Políticas y preguntas frecuentes" text="Se muestran al final de tu catálogo para dar confianza antes de comprar o reservar.">
-          <PoliciesAndFaqsFields draft={draft} set={set} errors={visibleErrors} />
-        </FormSection>
-        <FormSection title="Reservas en línea">
-          <HoursEditor draft={draft} set={set} errors={visibleErrors} services={shop.products.filter((p) => p.kind === "service")} />
-        </FormSection>
+    <form onSubmit={save} noValidate className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+      <fieldset disabled={pending || uploading} className="grid min-w-0 gap-4 sm:gap-5">
+        <div className="sticky top-14 z-30 -mx-4 flex items-center gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <div
+            role="tablist"
+            aria-label={t("profile.sectionTitle")}
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto lg:flex-wrap"
+          >
+            {tabs.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              const invalid = showErrors && tabHasError[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(id)}
+                  className={cn(
+                    "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition sm:text-sm",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                      : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span>{label}</span>
+                  {invalid && (
+                    <span
+                      className={cn("size-2 rounded-full", active ? "bg-brand" : "bg-destructive")}
+                      aria-label={en ? "Has errors" : "Tiene errores"}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={t("profile.preview")}
+            onClick={() => setPreviewOpen(true)}
+            className="h-9 shrink-0 rounded-full bg-card px-3 text-xs font-semibold shadow-xs lg:hidden"
+          >
+            <span className="size-2.5 rounded-full ring-1 ring-black/15" style={{ background: accentDot }} aria-hidden="true" />
+            <Eye className="size-3.5" />
+            <span className="sr-only sm:not-sr-only">{t("profile.preview")}</span>
+          </Button>
+        </div>
+
+        <div role="tabpanel" className="min-w-0">
+          {activeTab === "identidad" && (
+            <FormSection title={t("profile.identity")} text={t("profile.identityDesc")}>
+              <IdentityFields draft={draft} set={set} errors={visibleErrors} />
+            </FormSection>
+          )}
+          {activeTab === "apariencia" && (
+            <FormSection title={t("profile.appearance")} text={en ? "Customize your storefront theme, colors, images, and layout." : "Personalizá tema, colores, imágenes y diseño de tu tienda."}>
+              <AppearanceFields draft={draft} set={set} setUploading={setUploading} />
+            </FormSection>
+          )}
+          {activeTab === "contacto" && (
+            <FormSection title={t("profile.contact")} text={t("profile.contactDesc")}>
+              <ContactFields draft={draft} set={set} errors={visibleErrors} />
+            </FormSection>
+          )}
+          {activeTab === "comercio" && (
+            <FormSection
+              title={en ? "Delivery & payment methods" : "Entregas y métodos de pago"}
+              text={en ? "Define how you deliver orders and which payment methods you accept." : "Definí cómo entregás tus pedidos y qué formas de pago aceptás."}
+            >
+              <CommerceFields draft={draft} set={set} />
+            </FormSection>
+          )}
+          {activeTab === "politicas" && (
+            <FormSection
+              title={en ? "Policies & FAQs" : "Políticas y preguntas frecuentes"}
+              text={en ? "Shown at the bottom of your catalog to build trust before buying or booking." : "Se muestran al final de tu catálogo para dar confianza antes de comprar o reservar."}
+            >
+              <PoliciesAndFaqsFields draft={draft} set={set} errors={visibleErrors} />
+            </FormSection>
+          )}
+          {activeTab === "reservas" && (
+            <FormSection
+              title={t("profile.onlineBooking")}
+              text={en ? "Set your business hours, booking rules, specialists, and days off." : "Configurá horarios de atención, reglas de agenda, especialistas y días libres."}
+            >
+              <HoursEditor draft={draft} set={set} errors={visibleErrors} services={shop.products.filter((p) => p.kind === "service")} />
+            </FormSection>
+          )}
+        </div>
+
         <SaveBar dirty={dirty || pending} pending={pending} onDiscard={() => { setDraft(initial); setShowErrors(false); }} />
       </fieldset>
-      <aside className="lg:sticky lg:top-8">
+      <aside className="hidden lg:sticky lg:top-8 lg:block">
         <StorefrontPreview shop={previewShop(draft, shop.products)} slug={shop.slug} />
       </aside>
+      <MobilePreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} draft={draft} products={shop.products} slug={shop.slug} />
     </form>
   );
 }
@@ -1442,9 +1678,10 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
 const wizardSteps = ["Tu tienda", "Apariencia", "Contacto"];
 
 export function CreateShopWizard({ operator }: { operator: boolean }) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const en = locale === "en";
   const [step, setStep] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [template, setTemplate] = useState<ShopTemplateKey>("");
   const [draft, setDraft] = useState(() => ({ ...toDraft(), booking: false }));
   const link = useShopSlugField();
@@ -1461,6 +1698,7 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
     !errors.whatsapp && !errors.instagram && !errors.tiktok && !errors.hours && !errors.days,
   ];
   const visible = showErrors ? errors : {};
+  const accentDot = draft.accentColor || getTheme(draft.theme).colors.accent;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1489,10 +1727,25 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
   return (
     <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <fieldset disabled={pending || uploading} className="grid min-w-0 gap-5">
-        <Stepper
-          steps={wizardSteps.map((label) => ({ label }))} current={step}
-          onSelect={setStep} canSelect={(index) => index < step || stepValid.slice(0, index).every(Boolean)}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <Stepper
+              steps={wizardSteps.map((label) => ({ label }))} current={step}
+              onSelect={setStep} canSelect={(index) => index < step || stepValid.slice(0, index).every(Boolean)}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setPreviewOpen(true)}
+            className="h-9 shrink-0 rounded-full bg-card px-3 text-xs font-semibold shadow-xs lg:hidden"
+          >
+            <span className="size-2.5 rounded-full ring-1 ring-black/15" style={{ background: accentDot }} aria-hidden="true" />
+            <Eye className="size-3.5" />
+            <span className="sr-only sm:not-sr-only">{t("profile.preview")}</span>
+          </Button>
+        </div>
         {step === 0 && (
           <FormSection title="Datos de la tienda" text="Podés cambiar el nombre y la descripción cuando quieras. El enlace es definitivo.">
             <Field label={en ? "Industry template" : "Plantilla por rubro"} optional hint={en ? "Preloads sample products/services and matching theme." : "Carga fichas de ejemplo y un tema acorde a tu negocio."}>
@@ -1585,9 +1838,10 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
           </Button>
         </div>
       </fieldset>
-      <aside className="lg:sticky lg:top-8">
+      <aside className="hidden lg:sticky lg:top-8 lg:block">
         <StorefrontPreview shop={previewShop(draft, [])} slug={link.slug} />
       </aside>
+      <MobilePreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} draft={draft} products={[]} slug={link.slug} />
     </form>
   );
 }

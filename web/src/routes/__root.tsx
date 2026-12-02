@@ -10,13 +10,13 @@ import css from "../style.css?url";
 import { getInitialLocale, LocaleProvider, useI18n } from "../i18n";
 import { htmlLang, noIndex, siteName } from "../seo";
 
-/** Inter (text), Bricolage Grotesque (Vitrina), Fraunces (serif store themes), Geist Mono. */
+/** Core fonts loaded globally; optional store display fonts load on demand per shop. */
 const fonts = [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap",
   },
 ];
 
@@ -40,7 +40,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     head: () => ({
       meta: [
         { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+        { name: "theme-color", content: "#0f0f0f" },
         { title: siteName },
         noIndex,
       ],

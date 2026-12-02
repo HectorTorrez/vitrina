@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useDeferredValue, useState } from "react";
 import {
   ArrowDown, ArrowUp, Clock, CopyPlus, ExternalLink, Eye, EyeOff, FileSpreadsheet, GripVertical, ImageIcon, Layers, MoreHorizontal, Package,
   Pencil, Plus, Search, Sparkles, Trash2,
@@ -6,11 +6,12 @@ import {
 import { hasSurcharges, price, type Product } from "./catalog";
 import { useI18n } from "./i18n";
 import type { PanelShop } from "./panel";
-import { PanelCatalogImport } from "./PanelCatalogImport";
 import { SectionHead, usePanelAction } from "./PanelForm";
 import { ItemEditor, nextPosition } from "./PanelItemEditor";
-import { StoryCardSheet } from "./StoryCardSheet";
 import { uniqueSlug } from "./slug";
+
+const PanelCatalogImport = lazy(() => import("./PanelCatalogImport").then((m) => ({ default: m.PanelCatalogImport })));
+const StoryCardSheet = lazy(() => import("./StoryCardSheet").then((m) => ({ default: m.StoryCardSheet })));
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -40,7 +41,8 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
   const { run, pending } = usePanelAction();
   const editingItem = products.find((item) => item.slug === editing);
 
-  const words = query.trim().toLowerCase();
+  const deferredQuery = useDeferredValue(query);
+  const words = deferredQuery.trim().toLowerCase();
   const visible = products.filter((item) =>
     (filter === "all" || (filter === "hidden" ? item.hidden : item.kind === filter)) &&
     (!words || item.name.toLowerCase().includes(words) || item.slug.includes(words)));
@@ -180,7 +182,12 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
                     ? <img src={item.imageUrl} alt="" referrerPolicy="no-referrer" className={cn("size-14 shrink-0 rounded-xl object-cover", item.hidden && "opacity-50")} />
                     : <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><ImageIcon className="size-5" /></span>}
                   <span className="grid min-w-0 flex-1 gap-1">
-                    <span className="truncate font-semibold">{item.name}</span>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{item.name}</span>
+                      <span className="shrink-0 font-mono text-xs font-medium text-foreground sm:hidden">
+                        {price(item.priceCents, locale, shop.currency)}
+                      </span>
+                    </span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         {item.kind === "service" ? <><Clock className="size-3.5" /> {item.durationMinutes} min</> : <><Package className="size-3.5" /> Producto</>}
@@ -208,7 +215,7 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
                   </span>
                   <span className="hidden text-right font-mono text-sm sm:block">
                     {hasSurcharges(item) && <span className="block text-xs text-muted-foreground">{t("store.from").toLowerCase()}</span>}
-                    {price(item.priceCents, locale)}
+                    {price(item.priceCents, locale, shop.currency)}
                   </span>
                 </button>
                 <DropdownMenu>
@@ -251,12 +258,18 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
       )}
 
       <ItemEditor shop={shop} open={creating} onOpenChange={setCreating} />
-      <PanelCatalogImport shop={shop} open={importing} onOpenChange={setImporting} />
+      {importing && (
+        <Suspense fallback={null}>
+          <PanelCatalogImport shop={shop} open={importing} onOpenChange={setImporting} />
+        </Suspense>
+      )}
       {editingItem && (
         <ItemEditor key={editingItem.slug} shop={shop} item={editingItem} open onOpenChange={(open) => !open && setEditing(null)} />
       )}
       {storyItem && (
-        <StoryCardSheet shop={shop} product={storyItem} open onOpenChange={(open) => !open && setStoryItem(null)} />
+        <Suspense fallback={null}>
+          <StoryCardSheet shop={shop} product={storyItem} open onOpenChange={(open) => !open && setStoryItem(null)} />
+        </Suspense>
       )}
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
