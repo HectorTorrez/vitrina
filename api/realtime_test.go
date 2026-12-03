@@ -27,7 +27,6 @@ func TestEventHubPubSubAndSlowConsumer(t *testing.T) {
 		t.Fatal("timed out waiting for luna event")
 	}
 
-	// Unrelated shop does not deliver.
 	hub.publish("otra", "bookings")
 	select {
 	case ev := <-ch:
@@ -35,14 +34,12 @@ func TestEventHubPubSubAndSlowConsumer(t *testing.T) {
 	default:
 	}
 
-	// Slow consumer must not block publish; latest event should still be buffered.
 	for range 32 {
 		hub.publish("sol", "orders")
 	}
 
 	cancel()
 	hub.publish("luna", "bookings")
-	// Drain any buffered events from sol, ensure none from luna after cancel.
 	for {
 		select {
 		case ev := <-ch:
@@ -61,7 +58,6 @@ func TestShopStreamSSE(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	// Invalid slug returns 400.
 	badRes, err := http.Get(srv.URL + "/api/shops/INVALID_SLUG!/stream")
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +84,6 @@ func TestShopStreamSSE(t *testing.T) {
 	}
 
 	scanner := bufio.NewScanner(res.Body)
-	// First line should be ": connected"
 	if !scanner.Scan() || scanner.Text() != ": connected" {
 		t.Fatalf("expected ': connected', got %q (err=%v)", scanner.Text(), scanner.Err())
 	}

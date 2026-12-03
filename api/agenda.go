@@ -24,8 +24,6 @@ func cleanCustomer(name string) (string, error) {
 	return customer, nil
 }
 
-// normalizePhone returns the international digits of a phone number written with the usual
-// separators. Eight-digit numbers are local to El Salvador and get its country code.
 func normalizePhone(input string) (string, bool) {
 	var b strings.Builder
 	for _, r := range input {
@@ -50,7 +48,6 @@ func bookableService(db *gorm.DB, shopSlug, slug string) (product, error) {
 	return p, err
 }
 
-// withShopAgenda runs change while holding the shop's row lock, so concurrent bookings see each other.
 func withShopAgenda(db *gorm.DB, slug string, change func(*gorm.DB) error) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("slug = ?", slug).Take(&shop{}).Error; err != nil {
@@ -64,7 +61,6 @@ func activeBooking(db *gorm.DB, slug string, id uint, booking *reservation) erro
 	return db.Take(booking, "shop_slug = ? AND id = ? AND cancelled_at IS NULL", slug, id).Error
 }
 
-// saveBooking creates a booking (id 0) or moves an active future one, rejecting overlaps.
 func saveBooking(db *gorm.DB, slug, service string, start time.Time, customer, phone, staffID string, id uint) (reservation, error) {
 	var r reservation
 	err := withShopAgenda(db, slug, func(tx *gorm.DB) error {

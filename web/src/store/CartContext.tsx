@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, Copy, CreditCard, Loader2, Minus, Plus, ShoppingBag, Store, Tag, Trash2, Truck, X } from "lucide-react";
+import { Check, Copy, CreditCard, Loader2, Minus, Plus, ReceiptText, ShoppingBag, Store, Tag, Trash2, Truck, X } from "lucide-react";
+import { useFormGuard } from "../formGuard";
+import { recentOrders, rememberOrder, type RecentOrder } from "../recentOrders";
 import { trackEvent } from "../analytics";
-import { isProductAvailable, paymentMethodLabel, price, productImage, totalPrice, type Product, type Shop } from "../catalog";
+import { isProductAvailable, paymentMethodLabel, price, type Product, type Shop } from "../catalog";
+import { mediaVariant } from "../media";
 import { useI18n } from "../i18n";
 import { createOrder, validateCoupon, type CouponValidationResult } from "../orders";
 import { buttonRadiusClass, primaryButtonClass } from "../themes";
@@ -9,18 +12,12 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { useCopied } from "@/lib/useCopied";
 import { cn } from "@/lib/utils";
 import { WhatsAppIcon } from "./StoreParts";
+import { addToCart, cartTotals, changeQuantity, couponBelowMinimum, couponDiscount, deliveryFee, orderTotal, type CartItem } from "./cartLogic";
 
-export interface CartItem {
-  key: string;
-  slug: string;
-  name: string;
-  imageUrl?: string;
-  unitPriceCents: number;
-  quantity: number;
-  choices: Record<string, string>;
-}
+export type { CartItem };
 
 interface CartContextValue {
+  slug: string;
   items: CartItem[];
   count: number;
   totalCents: number;
@@ -33,11 +30,6 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
-
-function itemKey(slug: string, choices: Record<string, string>) {
-  const entries = Object.entries(choices).sort(([a], [b]) => a.localeCompare(b));
-  return slug + "::" + entries.map(([k, v]) => `${k}=${v}`).join("|");
-}
 
 function storageKey(shopSlug: string) {
   return "vitrina_cart_" + shopSlug;
@@ -69,65 +61,24 @@ export function CartProvider({ shop, slug, children }: { shop: Shop; slug: strin
       if (items.length === 0) window.localStorage.removeItem(storageKey(slug));
       else window.localStorage.setItem(storageKey(slug), JSON.stringify(items));
     } catch {
-      // Ignore storage quota errors
     }
   }, [items, slug, hydrated]);
 
-  const value = useMemo<CartContextValue>(() => {
-    const count = items.reduce((sum, item) => sum + item.quantity, 0);
-    const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
-    const maxForSlug = (productSlug: string) => {
-      const found = shop.products.find((p) => p.slug === productSlug);
-      if (found?.stock != null) return Math.max(0, found.stock);
-      return 99;
-    };
-    return {
-      items,
-      count,
-      totalCents,
-      open,
-      setOpen,
-      addProduct: (product, rawChoices, opts) => {
-        if (!isProductAvailable(product)) return;
-        const choices: Record<string, string> = {};
-        for (const opt of product.options) {
-          choices[opt.name] = rawChoices[opt.name] ?? opt.values[0];
-        }
-        const key = itemKey(product.slug, choices);
-        const unitPriceCents = totalPrice(product, choices);
-        const imageUrl = productImage(product);
-        const limit = product.stock != null ? product.stock : 99;
-        setItems((current) => {
-          const totalForSlug = current.filter((i) => i.slug === product.slug).reduce((s, i) => s + i.quantity, 0);
-          if (totalForSlug >= limit) return current;
-          const existing = current.find((item) => item.key === key);
-          if (existing) {
-            return current.map((item) => item.key === key ? { ...item, quantity: Math.min(99, item.quantity + 1) } : item);
-          }
-          return [...current, { key, slug: product.slug, name: product.name, imageUrl, unitPriceCents, quantity: 1, choices }];
-        });
-        if (opts?.openDrawer !== false) setOpen(true);
-      },
-      updateQty: (key, delta) => {
-        setItems((current) =>
-          current
-            .map((item) => {
-              if (item.key !== key) return item;
-              if (delta > 0) {
-                const limit = maxForSlug(item.slug);
-                const otherQty = current.filter((i) => i.slug === item.slug && i.key !== key).reduce((s, i) => s + i.quantity, 0);
-                const nextQty = Math.min(item.quantity + delta, Math.max(0, limit - otherQty));
-                return { ...item, quantity: nextQty };
-              }
-              return { ...item, quantity: item.quantity + delta };
-            })
-            .filter((item) => item.quantity > 0),
-        );
-      },
-      removeItem: (key) => setItems((current) => current.filter((item) => item.key !== key)),
-      clear: () => setItems([]),
-    };
-  }, [items, open, shop.products]);
+  const value = useMemo<CartContextValue>(() => ({
+    slug,
+    items,
+    ...cartTotals(items),
+    open,
+    setOpen,
+    addProduct: (product, choices, opts) => {
+      if (!isProductAvailable(product)) return;
+      setItems((current) => addToCart(current, product, choices));
+      if (opts?.openDrawer !== false) setOpen(true);
+    },
+    updateQty: (key, delta) => setItems((current) => changeQuantity(current, key, delta, shop.products)),
+    removeItem: (key) => setItems((current) => current.filter((item) => item.key !== key)),
+    clear: () => setItems([]),
+  }), [slug, items, open, shop.products]);
 
   return (
     <CartContext.Provider value={value}>
@@ -144,7 +95,13 @@ export function useCart() {
 export function CartTriggerButton({ style }: { style?: Shop["style"] }) {
   const cart = useCart();
   const { locale } = useI18n();
-  if (!cart || cart.count === 0) return null;
+  const [hasPastOrders, setHasPastOrders] = useState(false);
+  const slug = cart?.slug;
+  const count = cart?.count ?? 0;
+  useEffect(() => {
+    if (slug) setHasPastOrders(recentOrders(slug).length > 0);
+  }, [slug, count]);
+  if (!cart || (cart.count === 0 && !hasPastOrders)) return null;
   return (
     <button
       type="button"
@@ -156,12 +113,11 @@ export function CartTriggerButton({ style }: { style?: Shop["style"] }) {
       )}
     >
       <ShoppingBag className="size-4" />
-      <span className="font-mono text-xs font-semibold">{cart.count}</span>
+      {cart.count > 0 && <span className="font-mono text-xs font-semibold">{cart.count}</span>}
     </button>
   );
 }
 
-/** Thumb-friendly floating checkout bar shown at the bottom of the screen when the bag has items. */
 export function FloatingCartBar({ shop }: { shop: Pick<Shop, "currency" | "style"> }) {
   const cart = useCart();
   const { locale } = useI18n();
@@ -193,6 +149,7 @@ export function FloatingCartBar({ shop }: { shop: Pick<Shop, "currency" | "style
 
 interface SubmittedOrder {
   code: string;
+  path: string;
   message: string;
   whatsappUrl?: string;
 }
@@ -226,6 +183,11 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<SubmittedOrder | null>(null);
+  const { honeypot, guard } = useFormGuard();
+  const [pastOrders, setPastOrders] = useState<RecentOrder[]>([]);
+  useEffect(() => {
+    if (cart?.open) setPastOrders(recentOrders(slug));
+  }, [cart?.open, slug]);
 
   useEffect(() => {
     setDeliveryMethod(defaultDelivery);
@@ -239,20 +201,12 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
   if (!cart) return null;
 
   const subtotalCents = cart.totalCents;
-  const discountCents = appliedCoupon
-    ? appliedCoupon.minOrderCents > 0 && subtotalCents < appliedCoupon.minOrderCents
-      ? 0
-      : Math.min(
-          subtotalCents,
-          appliedCoupon.kind === "percent" ? Math.floor((subtotalCents * appliedCoupon.value) / 100) : appliedCoupon.value,
-        )
-    : 0;
-  const couponBelowMin = Boolean(appliedCoupon && appliedCoupon.minOrderCents > 0 && subtotalCents < appliedCoupon.minOrderCents);
-  const deliveryFeeCents =
-    deliveryMethod === "delivery" && deliveryCfg?.deliveryFeeMode === "fixed" ? (deliveryCfg.deliveryFeeCents ?? 0) : 0;
-  const finalTotalCents = Math.max(0, subtotalCents - discountCents + deliveryFeeCents);
+  const discountCents = couponDiscount(appliedCoupon, subtotalCents);
+  const couponBelowMin = couponBelowMinimum(appliedCoupon, subtotalCents);
+  const deliveryFeeCents = deliveryFee(deliveryMethod, deliveryCfg);
+  const finalTotalCents = orderTotal(subtotalCents, discountCents, deliveryFeeCents);
 
-  function buildOrderMessage(orderCode?: string) {
+  function buildOrderMessage(orderCode?: string, orderUrl?: string) {
     const lines: string[] = [];
     if (orderCode) {
       lines.push(en ? `Hi ${shop.name}, here is my order ${orderCode}:` : `Hola ${shop.name}, te envío mi pedido ${orderCode}:`);
@@ -292,6 +246,10 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
       lines.push(`${en ? "Notes" : "Notas"} · ${notes.trim()}`);
     }
     lines.push(`Total · ${price(finalTotalCents, locale, currency)}`);
+    if (orderUrl) {
+      lines.push("");
+      lines.push(`${en ? "Order status" : "Estado del pedido"} · ${orderUrl}`);
+    }
     return lines.join("\n");
   }
 
@@ -329,6 +287,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
           quantity: item.quantity,
           choices: item.choices,
         })),
+        guard: guard(),
       },
     });
     setSubmitting(false);
@@ -336,7 +295,9 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
       setSubmitError(res.error);
       return;
     }
-    const finalMessage = buildOrderMessage(res.order.code);
+    const path = "/pedido/" + res.order.token;
+    rememberOrder(slug, { code: res.order.code, token: res.order.token });
+    const finalMessage = buildOrderMessage(res.order.code, shop.origin + path);
     const whatsappUrl = shop.whatsapp
       ? "https://wa.me/" + shop.whatsapp + "?text=" + encodeURIComponent(finalMessage)
       : undefined;
@@ -344,7 +305,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
       trackEvent(slug, "whatsapp_click");
       window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     }
-    setSubmitted({ code: res.order.code, message: finalMessage, whatsappUrl });
+    setSubmitted({ code: res.order.code, path, message: finalMessage, whatsappUrl });
     cart!.clear();
     setAppliedCoupon(null);
     setNotes("");
@@ -378,6 +339,16 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                     : (en ? "Copy your order summary below to share it with the shop." : "Copiá el resumen de tu pedido para enviárselo a la tienda.")}
                 </p>
               </div>
+              <a
+                href={submitted.path}
+                className={cn(
+                  "flex h-12 items-center justify-center gap-2 border px-5 text-sm font-semibold transition hover:bg-muted",
+                  buttonRadiusClass(shop.style?.radius),
+                )}
+              >
+                <ReceiptText className="size-4" />
+                {en ? "View my order" : "Ver mi pedido"}
+              </a>
               {submitted.whatsappUrl && (
                 <a
                   href={submitted.whatsappUrl}
@@ -393,8 +364,8 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                   {en ? "Open in WhatsApp" : "Abrir en WhatsApp"}
                 </a>
               )}
-              <div className="grid gap-2">
-                <pre className="rounded-xl border bg-muted/40 p-3 font-sans text-xs whitespace-pre-wrap text-muted-foreground">{submitted.message}</pre>
+              <div className="grid min-w-0 gap-2">
+                <pre className="rounded-xl border bg-muted/40 p-3 font-sans text-xs whitespace-pre-wrap min-w-0 wrap-anywhere text-muted-foreground">{submitted.message}</pre>
                 <button
                   type="button"
                   onClick={() => void copy(submitted.message)}
@@ -406,9 +377,23 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
               </div>
             </div>
           ) : cart.items.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">
-              {en ? "Your bag is empty." : "Tu carrito está vacío."}
-            </p>
+            <div className="grid gap-6 py-12">
+              <p className="text-center text-sm text-muted-foreground">
+                {en ? "Your bag is empty." : "Tu carrito está vacío."}
+              </p>
+              {pastOrders.length > 0 && (
+                <div className="grid gap-2">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{en ? "Your recent orders" : "Tus pedidos recientes"}</p>
+                  {pastOrders.map((order) => (
+                    <a key={order.token} href={"/pedido/" + order.token}
+                      className="flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium transition hover:bg-muted">
+                      <span className="flex items-center gap-2"><ReceiptText className="size-4 text-muted-foreground" />{(en ? "Order " : "Pedido ") + order.code}</span>
+                      <span className="text-xs text-muted-foreground">{en ? "View status" : "Ver estado"}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="grid gap-5">
               <ul className="grid gap-3">
@@ -419,7 +404,7 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
                   return (
                     <li key={item.key} className="flex items-start gap-3 rounded-xl border bg-card p-3">
                       {item.imageUrl ? (
-                        <img src={item.imageUrl} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+                        <img src={mediaVariant(item.imageUrl, 160)} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
                       ) : (
                         <span className="grid size-16 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                           <ShoppingBag className="size-5" />
@@ -659,7 +644,8 @@ function CartDrawer({ shop, slug }: { shop: Shop; slug: string }) {
               <span className="text-sm font-medium text-muted-foreground">Total</span>
               <span className="font-mono text-xl font-bold">{price(finalTotalCents, locale, currency)}</span>
             </div>
-            {submitError && <p className="text-xs font-medium text-destructive">{submitError}</p>}
+            {submitError && <p role="alert" className="text-xs font-medium text-destructive">{submitError}</p>}
+            {honeypot}
             <button
               type="button"
               disabled={submitting}

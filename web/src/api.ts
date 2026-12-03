@@ -1,11 +1,9 @@
-// How the web server reaches the Go API and guards what it proxies. Call these only on the server.
 import { isSlug } from "./slug";
 
 export function apiURL(path: string) {
   return (process.env.VITRINA_API_URL || "http://127.0.0.1:8080") + path;
 }
 
-/** Calls the API; with `request`, on behalf of its visitor by forwarding their session cookie. */
 export function apiFetch(path: string, { request, timeout = 5000, ...init }: RequestInit & { request?: Request; timeout?: number } = {}) {
   const headers = new Headers(init.headers);
   if (request) {

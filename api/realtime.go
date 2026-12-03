@@ -84,7 +84,6 @@ func (h *eventHub) publish(shopSlug string, topics ...string) {
 		select {
 		case ch <- ev:
 		default:
-			// Slow consumer: drop oldest pending event and enqueue latest so we never block mutations.
 			select {
 			case <-ch:
 			default:

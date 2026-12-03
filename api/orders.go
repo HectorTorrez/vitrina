@@ -40,6 +40,7 @@ type shopOrder struct {
 	TotalCents       int         `json:"totalCents" gorm:"not null;default:0"`
 	Notes            string      `json:"notes" gorm:"not null;default:''"`
 	StockDeducted    bool        `json:"stockDeducted" gorm:"not null;default:false"`
+	PublicToken      *string     `json:"-" gorm:"uniqueIndex"`
 	CreatedAt        time.Time   `json:"createdAt" gorm:"index:idx_shop_orders,priority:2"`
 }
 
@@ -60,10 +61,10 @@ type shopCoupon struct {
 	ID            uint      `json:"id" gorm:"primaryKey"`
 	ShopSlug      string    `json:"-" gorm:"uniqueIndex:idx_shop_coupon_code,priority:1;not null"`
 	Code          string    `json:"code" gorm:"uniqueIndex:idx_shop_coupon_code,priority:2;not null"`
-	Kind          string    `json:"kind" gorm:"not null"` // "percent" | "fixed"
+	Kind          string    `json:"kind" gorm:"not null"`
 	Value         int       `json:"value" gorm:"not null"`
 	MinOrderCents int       `json:"minOrderCents" gorm:"not null;default:0"`
-	ExpiresDate   string    `json:"expiresDate" gorm:"not null;default:''"` // YYYY-MM-DD or ""
+	ExpiresDate   string    `json:"expiresDate" gorm:"not null;default:''"`
 	Active        bool      `json:"active" gorm:"not null;default:true"`
 	Uses          int       `json:"uses" gorm:"not null;default:0"`
 	CreatedAt     time.Time `json:"createdAt"`
@@ -335,7 +336,6 @@ func orderRoutes(mux *http.ServeMux, db *gorm.DB) {
 			deliveryFee := 0
 			switch deliveryMethod {
 			case "":
-				// Optional if shop hasn't configured delivery options
 			case "pickup":
 				if !s.Delivery.PickupEnabled {
 					return validationError("Esta tienda no ofrece retiro en local")
@@ -411,7 +411,9 @@ func orderRoutes(mux *http.ServeMux, db *gorm.DB) {
 				code = fmt.Sprintf("#%d", time.Now().Unix()%100000)
 			}
 
+			token := newManageToken()
 			created = shopOrder{
+				PublicToken:      &token,
 				ShopSlug:         slug,
 				Code:             code,
 				Status:           "new",
@@ -442,6 +444,7 @@ func orderRoutes(mux *http.ServeMux, db *gorm.DB) {
 			"discountCents":    created.DiscountCents,
 			"deliveryFeeCents": created.DeliveryFeeCents,
 			"totalCents":       created.TotalCents,
+			"token":            *created.PublicToken,
 		})
 	})
 }

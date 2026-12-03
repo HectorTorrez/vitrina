@@ -11,6 +11,7 @@ import {
 } from "../booking";
 import { useI18n, type Locale } from "../i18n";
 import { useShopRealtime } from "../realtime";
+import { ReviewForm } from "../ReviewForm";
 import { noIndex } from "../seo";
 import { cn } from "@/lib/utils";
 import {
@@ -317,6 +318,13 @@ function ManageBookingPage() {
                     : `Los cambios en línea están disponibles hasta ${booking.cancelNoticeHours}h antes de la cita. Escribile a ${booking.shopName} si necesitás ayuda.`)
                 : (en ? "This appointment can no longer be modified online." : "Esta cita ya no se puede modificar en línea.")}
             </div>
+          )}
+
+          {booking.canReview && (
+            <ReviewForm
+              kind="booking" token={booking.token} shopName={booking.shopName} review={booking.review} locale={locale}
+              onSaved={(review) => setBooking((b) => ({ ...b, review }))}
+            />
           )}
 
           {rescheduling && booking.canReschedule && (

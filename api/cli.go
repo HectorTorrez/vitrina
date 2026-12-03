@@ -15,7 +15,7 @@ func runCommand(db *gorm.DB, name string, args []string) error {
 		if len(args) > 1 {
 			return errors.New("uso: init [CATALOGO_SQLITE]")
 		}
-		if err := db.AutoMigrate(&shop{}, &product{}, &reservation{}, &shopEvent{}, &shopOrder{}, &shopCoupon{}); err != nil {
+		if err := db.AutoMigrate(&shop{}, &product{}, &reservation{}, &shopEvent{}, &shopOrder{}, &shopCoupon{}, &shopReview{}, &waitlistEntry{}); err != nil {
 			return err
 		}
 		if err := migrateAuth(db); err != nil {
@@ -47,6 +47,11 @@ func runCommand(db *gorm.DB, name string, args []string) error {
 		return assignShop(db, email, args[1])
 	case "reservar":
 		return reserveCommand(db, args)
+	case "preparar-e2e":
+		if len(args) != 0 {
+			return errors.New("uso: preparar-e2e")
+		}
+		return prepareE2E(db)
 	default:
 		return errors.New("comando desconocido")
 	}

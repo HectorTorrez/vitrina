@@ -1,16 +1,13 @@
-// Same rule as validSlug in api/panel.go.
 const slugRegex = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function isSlug(value: unknown): value is string {
   return typeof value === "string" && value.length <= 64 && slugRegex.test(value);
 }
 
-/** "Uñas" → "Unas" */
 export function foldAccents(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-/** "Luna Uñas & Spa" → "luna-unas-spa" */
 export function slugify(name: string, max = 64) {
   return foldAccents(name)
     .toLowerCase()
@@ -20,7 +17,6 @@ export function slugify(name: string, max = 64) {
     .replace(/-+$/, "");
 }
 
-/** Normalizes what the person types into a link while keeping a trailing dash so they can keep typing. */
 export function cleanSlugInput(value: string) {
   return foldAccents(value)
     .toLowerCase()
@@ -38,7 +34,6 @@ export function slugError(slug: string): string | null {
   return null;
 }
 
-/** First free variant of `base` that is not in `taken`: base, base-2, base-3… */
 export function uniqueSlug(base: string, taken: Iterable<string>) {
   const used = new Set(taken);
   const root = base || "ficha";

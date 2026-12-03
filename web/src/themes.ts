@@ -19,16 +19,15 @@ export interface StoreTheme {
   dark?: boolean;
 }
 
-/** Keep in sync with the theme list accepted by the API (api/panel.go). */
 export const themes: StoreTheme[] = [
   {
     value: "costa", label: "Costa", description: "Verde salvia, sereno y natural",
-    colors: { bg: "#eef4eb", surface: "#ffffff", ink: "#194e47", muted: "#557169", rule: "#c9d8cd", accent: "#194e47", accentInk: "#ffffff", soft: "#dfeadf" },
+    colors: { bg: "#eef4eb", surface: "#ffffff", ink: "#194e47", muted: "#4a655d", rule: "#c9d8cd", accent: "#194e47", accentInk: "#ffffff", soft: "#dfeadf" },
     display: "serif",
   },
   {
     value: "arena", label: "Arena", description: "Tonos cálidos de terracota",
-    colors: { bg: "#f8efe2", surface: "#fffaf3", ink: "#5b3226", muted: "#8a6455", rule: "#e6d2bf", accent: "#b4532a", accentInk: "#ffffff", soft: "#f1e2cf" },
+    colors: { bg: "#f8efe2", surface: "#fffaf3", ink: "#5b3226", muted: "#7a5546", rule: "#e6d2bf", accent: "#b4532a", accentInk: "#ffffff", soft: "#f1e2cf" },
     display: "serif",
   },
   {
@@ -81,7 +80,6 @@ export const fontChoices: { value: NonNullable<ShopStyle["font"]>; label: string
   { value: "space-grotesk", label: "Space Grotesk", family: '"Space Grotesk", Inter, system-ui, sans-serif', googleSpec: "Space+Grotesk:wght@500;600;700" },
 ];
 
-/** Returns a Google Fonts stylesheet URL only when the store uses a display font not loaded globally. */
 export function storeFontStylesheetUrl(theme: string | undefined, style?: ShopStyle): string | null {
   const key = style?.font || (getTheme(theme).display === "serif" ? "fraunces" : "bricolage");
   const spec = fontChoices.find((f) => f.value === key)?.googleSpec;
@@ -112,24 +110,51 @@ export function isDarkColor(hex: string) {
   return /^#[0-9a-f]{6}$/i.test(hex) && relativeLuminance(hex) < 0.18;
 }
 
-/** CSS variables consumed by the `store-*` Tailwind colors and `font-store`. */
+const hexPattern = /^#[0-9a-f]{6}$/i;
+
+export function mixHex(a: string, b: string, amount: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return "#" + [0, 1, 2].map((i) => Math.round(channel(a, i) * amount + channel(b, i) * (1 - amount)).toString(16).padStart(2, "0")).join("");
+}
+
+export const MIN_TEXT_CONTRAST = 4.5;
+
+export function storePalette(value: string | undefined, accentColor?: string, style?: ShopStyle) {
+  const { colors } = getTheme(value);
+  const pick = (custom: string | undefined, fallback: string) => (custom && hexPattern.test(custom) ? custom.toLowerCase() : fallback);
+  const customized = Boolean(style?.bgColor || style?.inkColor || style?.surfaceColor);
+  let bg = pick(style?.bgColor, colors.bg);
+  let ink = pick(style?.inkColor, colors.ink);
+  if (contrastRatio(ink, bg) < MIN_TEXT_CONTRAST) ink = contrastingText(bg);
+  const pole = relativeLuminance(ink) < 0.5 ? "#ffffff" : "#000000";
+  for (let share = 0.1; share <= 1 && contrastRatio(ink, bg) < 5.5; share += 0.1) bg = mixHex(pole, pick(style?.bgColor, colors.bg), share);
+  let surface = pick(style?.surfaceColor, colors.surface);
+  if (contrastRatio(ink, surface) < MIN_TEXT_CONTRAST) surface = mixHex(ink, bg, 0.04);
+  const soft = customized ? mixHex(ink, bg, 0.09) : colors.soft;
+  const rule = customized ? mixHex(ink, bg, 0.18) : colors.rule;
+  let muted = customized ? mixHex(ink, bg, 0.65) : colors.muted;
+  for (let share = 0.65; share < 1 && Math.min(...[bg, surface, soft].map((c) => contrastRatio(muted, c))) < MIN_TEXT_CONTRAST; share += 0.05) {
+    muted = mixHex(ink, bg, Math.min(1, share + 0.05));
+  }
+  const accent = pick(accentColor, colors.accent);
+  const accentInk = accentColor ? contrastingText(accent) : colors.accentInk;
+  return { bg, surface, ink, muted, rule, soft, accent, accentInk };
+}
+
 export function themeStyle(value: string | undefined, accentColor?: string, style?: ShopStyle): CSSProperties {
-  const { colors, display } = getTheme(value);
-  const bg = style?.bgColor || colors.bg;
-  const surface = style?.surfaceColor || colors.surface;
-  const ink = style?.inkColor || colors.ink;
-  const accent = accentColor || colors.accent;
+  const { display } = getTheme(value);
+  const { bg, surface, ink, muted, rule, soft, accent, accentInk } = storePalette(value, accentColor, style);
   const fontChoice = style?.font ? fontChoices.find((f) => f.value === style.font)?.family : undefined;
   const veil = style?.veilOpacity ? `${style.veilOpacity}%` : "82%";
   return {
     "--s-bg": bg,
     "--s-surface": surface,
     "--s-ink": ink,
-    "--s-muted": style?.inkColor ? `color-mix(in srgb, ${ink} 65%, ${bg})` : colors.muted,
-    "--s-rule": style?.bgColor || style?.inkColor ? `color-mix(in srgb, ${ink} 18%, ${bg})` : colors.rule,
+    "--s-muted": muted,
+    "--s-rule": rule,
     "--s-accent": accent,
-    "--s-accent-ink": accentColor ? contrastingText(accentColor) : colors.accentInk,
-    "--s-soft": style?.bgColor || style?.inkColor ? `color-mix(in srgb, ${ink} 9%, ${bg})` : colors.soft,
+    "--s-accent-ink": accentInk,
+    "--s-soft": soft,
     "--s-display": fontChoice || (display === "serif" ? '"Fraunces", Georgia, serif' : '"Bricolage Grotesque", Inter, system-ui, sans-serif'),
     "--store-veil": `color-mix(in srgb, ${bg} ${veil}, transparent)`,
   } as CSSProperties;

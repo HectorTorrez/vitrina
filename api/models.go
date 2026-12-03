@@ -8,7 +8,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Every shop keeps its agenda in El Salvador time; the web shows the same zone.
 var shopZone = func() *time.Location {
 	zone, err := time.LoadLocation("America/El_Salvador")
 	if err != nil {
@@ -17,32 +16,29 @@ var shopZone = func() *time.Location {
 	return zone
 }()
 
-// localMinute is how shop-local times travel to and from the web.
 const localMinute = "2006-01-02T15:04"
 
 type option struct {
 	Name   string   `json:"name"`
 	Values []string `json:"values"`
-	// Prices holds an optional surcharge in cents per value, parallel to Values.
-	Prices []int `json:"prices,omitempty"`
+	Prices []int    `json:"prices,omitempty"`
 }
 type product struct {
-	ShopSlug    string   `json:"-" gorm:"primaryKey"`
-	Slug        string   `json:"slug" gorm:"primaryKey"`
-	Name        string   `json:"name"`
-	Description string   `json:"description" gorm:"not null;default:''"`
-	Category    string   `json:"category" gorm:"not null;default:''"`
-	Badge       string   `json:"badge" gorm:"not null;default:''"`
-	PriceCents  int      `json:"priceCents" gorm:"check:price_cents >= 0"`
-	CompareAtCents int   `json:"compareAtCents" gorm:"not null;default:0;check:compare_at_cents >= 0"`
+	ShopSlug        string   `json:"-" gorm:"primaryKey"`
+	Slug            string   `json:"slug" gorm:"primaryKey"`
+	Name            string   `json:"name"`
+	Description     string   `json:"description" gorm:"not null;default:''"`
+	Category        string   `json:"category" gorm:"not null;default:''"`
+	Badge           string   `json:"badge" gorm:"not null;default:''"`
+	PriceCents      int      `json:"priceCents" gorm:"check:price_cents >= 0"`
+	CompareAtCents  int      `json:"compareAtCents" gorm:"not null;default:0;check:compare_at_cents >= 0"`
 	Available       bool     `json:"available"`
 	Stock           *int     `json:"stock"`
 	Artwork         string   `json:"artwork"`
-	Options     []option `json:"options" gorm:"serializer:json;type:jsonb"`
-	Position    int      `json:"position"`
-	Hidden      bool     `json:"hidden" gorm:"not null;default:false"`
-	ImageURL    string   `json:"imageUrl"`
-	// Gallery holds extra photos shown after ImageURL on the product page.
+	Options         []option `json:"options" gorm:"serializer:json;type:jsonb"`
+	Position        int      `json:"position"`
+	Hidden          bool     `json:"hidden" gorm:"not null;default:false"`
+	ImageURL        string   `json:"imageUrl"`
 	Gallery         []string `json:"gallery" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
 	Kind            string   `json:"kind" gorm:"not null;check:(kind = 'product' AND duration_minutes = 0) OR (kind = 'service' AND duration_minutes BETWEEN 1 AND 1440)"`
 	DurationMinutes int      `json:"durationMinutes" gorm:"not null"`
@@ -58,13 +54,11 @@ func (p *product) AfterFind(*gorm.DB) error {
 	return nil
 }
 
-// timeBlock is a single open–close interval within a day ("HH:MM").
 type timeBlock struct {
 	Open  string `json:"open"`
 	Close string `json:"close"`
 }
 
-// dayHours is the opening window(s) for one weekday in the shop's time zone. Empty Open and Blocks means closed.
 type dayHours struct {
 	Open   string      `json:"open"`
 	Close  string      `json:"close"`
@@ -81,7 +75,6 @@ func (d dayHours) intervals() []timeBlock {
 	return nil
 }
 
-// bookingConfig holds per-shop agenda rules and reminder settings.
 type bookingConfig struct {
 	BufferMinutes        int `json:"bufferMinutes,omitempty"`
 	LeadTimeMinutes      int `json:"leadTimeMinutes,omitempty"`
@@ -91,7 +84,6 @@ type bookingConfig struct {
 	Reminder2HoursBefore int `json:"reminder2HoursBefore,omitempty"`
 }
 
-// staffMember represents a specialist, stylist, or station with an independent agenda.
 type staffMember struct {
 	ID           string     `json:"id"`
 	Name         string     `json:"name"`
@@ -113,7 +105,6 @@ func (m staffMember) offersService(serviceSlug string) bool {
 	return false
 }
 
-// shopStyle holds optional visual overrides applied on top of the selected theme.
 type shopStyle struct {
 	Font          string `json:"font,omitempty"`
 	BgColor       string `json:"bgColor,omitempty"`
@@ -128,24 +119,21 @@ type shopStyle struct {
 	Announcement  string `json:"announcement,omitempty"`
 }
 
-// deliveryConfig describes pickup and delivery options offered by a shop.
 type deliveryConfig struct {
 	PickupEnabled    bool   `json:"pickupEnabled"`
 	PickupNote       string `json:"pickupNote,omitempty"`
 	DeliveryEnabled  bool   `json:"deliveryEnabled"`
-	DeliveryFeeMode  string `json:"deliveryFeeMode,omitempty"` // "" | "free" | "fixed" | "coordinate"
+	DeliveryFeeMode  string `json:"deliveryFeeMode,omitempty"`
 	DeliveryFeeCents int    `json:"deliveryFeeCents,omitempty"`
 	DeliveryNote     string `json:"deliveryNote,omitempty"`
 }
 
-// shopPolicies holds optional storefront policies (shipping, returns, booking cancellation).
 type shopPolicies struct {
 	Shipping     string `json:"shipping,omitempty"`
 	Returns      string `json:"returns,omitempty"`
 	Cancellation string `json:"cancellation,omitempty"`
 }
 
-// shopFAQ is a single frequently asked question displayed on the storefront.
 type shopFAQ struct {
 	Question string `json:"question"`
 	Answer   string `json:"answer"`
@@ -175,12 +163,11 @@ type shop struct {
 	Address        string         `json:"address" gorm:"not null;default:''"`
 	MapURL         string         `json:"mapUrl" gorm:"not null;default:''"`
 	Whatsapp       string         `json:"whatsapp"`
-	// Hours holds seven entries indexed by time.Weekday (Sunday first). Empty disables online booking.
-	Hours         []dayHours    `json:"hours" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
-	BlockedDates  []string      `json:"blockedDates" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
-	BookingConfig bookingConfig `json:"bookingConfig" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
-	Staff         []staffMember `json:"staff" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
-	Products      []product     `json:"products" gorm:"foreignKey:ShopSlug;references:Slug"`
+	Hours          []dayHours     `json:"hours" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
+	BlockedDates   []string       `json:"blockedDates" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
+	BookingConfig  bookingConfig  `json:"bookingConfig" gorm:"serializer:json;type:jsonb;not null;default:'{}'"`
+	Staff          []staffMember  `json:"staff" gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
+	Products       []product      `json:"products" gorm:"foreignKey:ShopSlug;references:Slug"`
 }
 
 func (s shop) location() *time.Location {

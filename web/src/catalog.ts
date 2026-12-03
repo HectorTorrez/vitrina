@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { notFound } from "@tanstack/react-router";
 import { queryOptions } from "@tanstack/react-query";
 import { apiFetch, siteOrigin } from "./api";
+import type { ReviewSummary } from "./reviews";
 import { isSlug } from "./slug";
 
 export interface Product {
@@ -18,7 +19,6 @@ export interface Product {
   stock?: number | null;
   artwork: string;
   imageUrl?: string;
-  /** Extra photos shown after imageUrl on the product page. */
   gallery?: string[];
   position: number;
   hidden: boolean;
@@ -111,13 +111,13 @@ export interface Shop {
   address?: string;
   mapUrl?: string;
   whatsapp: string;
-  /** Seven entries, Sunday first; empty when online booking is off. */
   hours: DayHours[];
   blockedDates?: string[];
   bookingConfig?: BookingConfig;
   staff?: StaffMember[];
   products: Product[];
-  /** Public origin of the site, added by the web server for absolute share links. */
+  reviews?: ReviewSummary;
+  waitlist?: boolean;
   origin: string;
 }
 export interface DirectoryEntry {
@@ -199,7 +199,6 @@ export function hasSurcharges(product: Product) {
   return product.options.some((option) => option.prices?.some((cents) => cents > 0));
 }
 
-/** Every photo of a product, main photo first. */
 export function productImages(product: Product) {
   const main = productImage(product);
   return [...(main ? [main] : []), ...(product.gallery ?? [])];

@@ -1,3 +1,4 @@
+import { mediaVariant } from "./media";
 import QRCode from "qrcode";
 import { hasSurcharges, isProductAvailable, price, productImage, type Product, type Shop } from "./catalog";
 import type { Locale } from "./i18n";
@@ -196,7 +197,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
 
   const sans = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-  // Background fill + subtle accent glow
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -219,8 +219,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
   const innerW = WIDTH - pad * 2;
 
   if (product) {
-    // --- PRODUCT / SERVICE STORY CARD ---
-    // Top shop bar
     drawAvatar(ctx, logoImg, shop.name, pad + 44, 128, 88, palette);
     ctx.fillStyle = palette.ink;
     ctx.font = `700 38px ${palette.displayFont}`;
@@ -234,11 +232,10 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
     const subline = shop.instagram ? `@${shop.instagram}` : `/tienda/${shop.slug}`;
     ctx.fillText(subline, pad + 112, 152);
 
-    // Product hero image card
     const imgY = 224;
     const imgH = 920;
     const imgSrc = productImage(product);
-    const prodImg = imgSrc ? await loadImage(imgSrc) : null;
+    const prodImg = imgSrc ? await loadImage(mediaVariant(imgSrc, 1280)) : null;
 
     if (prodImg) {
       drawCover(ctx, prodImg, pad, imgY, innerW, imgH, 44);
@@ -257,7 +254,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       });
     }
 
-    // Subtle border around image
     ctx.save();
     ctx.strokeStyle = palette.rule;
     ctx.lineWidth = 2;
@@ -265,7 +261,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
     ctx.stroke();
     ctx.restore();
 
-    // Optional badge / duration pill on image
     const badgeText = product.badge === "new"
       ? (en ? "NEW" : "NUEVO")
       : product.badge === "popular"
@@ -306,7 +301,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       ctx.fillText(durText, pillX + pillW / 2, pillY + pillH / 2 + 1);
     }
 
-    // Product details
     let cursorY = imgY + imgH + 64;
     ctx.fillStyle = palette.ink;
     ctx.font = `700 62px ${palette.displayFont}`;
@@ -318,7 +312,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       cursorY += 74;
     }
 
-    // Price row
     cursorY += 8;
     const avail = isProductAvailable(product);
     const mainPrice = avail
@@ -356,7 +349,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       }
     }
 
-    // Bottom QR CTA card
     const cardH = 290;
     const cardY = HEIGHT - pad - cardH - 36;
     ctx.fillStyle = palette.surface;
@@ -402,8 +394,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       textY += 34;
     }
   } else {
-    // --- SHOP STORY CARD ---
-    // Centered avatar + shop name + description
     drawAvatar(ctx, logoImg, shop.name, WIDTH / 2, 186, 152, palette);
 
     let cursorY = 300;
@@ -428,10 +418,9 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       }
     }
 
-    // Featured product collage (up to 3 photos)
     const featuredSources = shop.products
       .filter((p) => !p.hidden)
-      .map((p) => productImage(p))
+      .map((p) => mediaVariant(productImage(p), 640))
       .filter((src): src is string => Boolean(src))
       .slice(0, 3);
     const featuredImgs = (await Promise.all(featuredSources.map(loadImage))).filter((img): img is HTMLImageElement => Boolean(img));
@@ -455,7 +444,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
     } else if (featuredImgs.length === 1) {
       drawCover(ctx, featuredImgs[0], pad, collageY, innerW, collageH, 40);
     } else {
-      // Clean editorial card when there are no photos yet
       ctx.fillStyle = palette.surface;
       roundRect(ctx, pad, collageY, innerW, collageH, 40);
       ctx.fill();
@@ -484,7 +472,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
       }
     }
 
-    // Bottom QR card
     const cardH = 440;
     const cardY = HEIGHT - pad - cardH - 44;
     ctx.fillStyle = palette.surface;
@@ -534,7 +521,6 @@ export async function renderStoryCard({ shop, product, url, locale, variant = "t
     }
   }
 
-  // Subtle footer watermark
   ctx.fillStyle = palette.muted;
   ctx.font = `600 24px ${sans}`;
   ctx.textAlign = "center";

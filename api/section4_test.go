@@ -122,7 +122,6 @@ func TestSection4TeamImportAndAnalytics(t *testing.T) {
 	}
 
 	opToken := login(operator)
-	// 1. Create shop with bakery template.
 	postPanel(opToken, panelInput{
 		Action: "crear-tienda", ShopSlug: slug, Email: owner, Template: "bakery",
 		Profile: shop{Name: "Horno Demo", Theme: "costa"},
@@ -133,7 +132,6 @@ func TestSection4TeamImportAndAnalytics(t *testing.T) {
 		t.Fatalf("expected bakery template applied, got theme=%q items=%d", p.Shops[0].Theme, len(p.Shops[0].Products))
 	}
 
-	// 2. Bulk import items with duplicate slug deduplication.
 	postPanel(ownerToken, panelInput{
 		Action: "importar-items", ShopSlug: slug,
 		Items: []product{
@@ -145,22 +143,17 @@ func TestSection4TeamImportAndAnalytics(t *testing.T) {
 		t.Fatalf("expected imported items, got %d", len(items))
 	}
 
-	// 3. Team invitations and RBAC enforcement.
 	postPanel(ownerToken, panelInput{Action: "invitar-miembro", ShopSlug: slug, MemberEmail: editor, MemberRole: "editor"}, 204)
 	postPanel(ownerToken, panelInput{Action: "invitar-miembro", ShopSlug: slug, MemberEmail: staff, MemberRole: "staff"}, 204)
-	// Cannot demote or remove the last owner.
 	postPanel(ownerToken, panelInput{Action: "cambiar-rol-miembro", ShopSlug: slug, MemberEmail: owner, MemberRole: "editor"}, 400)
 	postPanel(ownerToken, panelInput{Action: "eliminar-miembro", ShopSlug: slug, MemberEmail: owner}, 400)
 
 	editorToken := login(editor)
 	staffToken := login(staff)
-	// Editor can create items but cannot edit shop profile.
 	postPanel(editorToken, panelInput{Action: "crear-item", ShopSlug: slug, Item: product{Slug: "rol-canela", Name: "Rol de canela", Kind: "product", PriceCents: 350, Available: true}}, 204)
 	postPanel(editorToken, panelInput{Action: "editar-tienda", ShopSlug: slug, Profile: shop{Name: "Hack", Theme: "arena"}}, 403)
-	// Staff cannot create items.
 	postPanel(staffToken, panelInput{Action: "crear-item", ShopSlug: slug, Item: product{Slug: "no-permitido", Name: "No", Kind: "product", PriceCents: 100, Available: true}}, 403)
 
-	// 4. Record events with sources & create an old order (>30 days ago) and verify full analytics, branding, staff, and orders.
 	evReq := httptest.NewRequest(http.MethodPost, "/api/shops/"+slug+"/events", strings.NewReader(`{"type":"shop_view","source":"instagram"}`))
 	evReq.Header.Set("Content-Type", "application/json")
 	evW := httptest.NewRecorder()

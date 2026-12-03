@@ -23,8 +23,6 @@ type resendDelivery struct {
 	client *http.Client
 }
 
-// configureResend returns nil when email is off. Without RESEND_API_KEY and with a local
-// VITRINA_WEB_ORIGIN, messages are printed to the API log so sign-up works in development.
 func configureResend() (*resendDelivery, error) {
 	key := strings.TrimSpace(os.Getenv("RESEND_API_KEY"))
 	from := strings.TrimSpace(os.Getenv("RESEND_FROM"))

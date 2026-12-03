@@ -209,7 +209,6 @@ const services = [
 const slots = ["9:00", "9:15", "10:30", "11:45", "14:00", "15:15"];
 const slotButton = "rounded-lg border bg-white py-2.5 text-[13px] font-medium text-[#111] hover:border-neutral-400";
 
-/** Illustrative product scene: a shop page in a browser plus the booking screen on a phone. */
 function Stage() {
   const [slot, setSlot] = useState("10:30");
   return (
@@ -258,7 +257,6 @@ function Stage() {
   );
 }
 
-/** Two sample weeks of November 2026 (the 1st is a Sunday; the sample shop opens Tue–Sat). */
 function Calendar() {
   const [day, setDay] = useState(19);
   const [hour, setHour] = useState("10:30");

@@ -1,6 +1,4 @@
 #!/bin/sh
-# Restaura un respaldo creado por backup.sh.
-# Uso: ./restore.sh backups/vitrina-AAAAMMDD-HHMMSS.dump [backups/fotos-AAAAMMDD-HHMMSS.tar.gz]
 set -eu
 cd "$(dirname "$0")"
 [ -f "${1:-}" ] || { echo "uso: $0 ARCHIVO.dump" >&2; exit 1; }

@@ -3,7 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { apiFetch } from "./api";
 import { cleanSlugInput, isSlug, slugError, slugify } from "./slug";
 
-/** Whether a public shop already uses this link. Pending sign-ups are checked again by the API. */
 const checkShopSlug = createServerFn({ method: "GET" })
   .validator((slug: string) => slug)
   .handler(async ({ data }): Promise<"free" | "taken" | "unknown"> => {

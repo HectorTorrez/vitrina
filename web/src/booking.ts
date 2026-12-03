@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { apiFetch } from "./api";
+import { checkGuard, guardMessage, type FormGuard } from "./botGuard";
+import type { PublicReview } from "./reviews";
 import type { StaffMember } from "./catalog";
 import { isSlug } from "./slug";
 
 export const getSlots = createServerFn({ method: "GET" })
   .validator((input: { shop: string; service: string; date: string; staff?: string; excludeToken?: string }) => input)
-  .handler(async ({ data }): Promise<{ slots: string[]; error?: string }> => {
+  .handler(async ({ data }): Promise<{ slots: string[]; full?: boolean; error?: string }> => {
     if (!isSlug(data.shop) || !isSlug(data.service) || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
       return { slots: [], error: "Fecha inválida" };
     }
@@ -27,13 +30,16 @@ export interface BookingRequest {
   phone: string;
   email?: string;
   notes?: string;
+  guard?: FormGuard;
 }
 
 export const createBooking = createServerFn({ method: "POST" })
   .validator((input: BookingRequest) => input)
   .handler(async ({ data }): Promise<{ ok: true; startsAt: string; endsAt: string; staffName?: string; manageToken?: string } | { ok: false; error: string }> => {
     if (!isSlug(data.shop)) return { ok: false, error: "Tienda inválida" };
-    const { shop, ...booking } = data;
+    const { shop, guard, ...booking } = data;
+    const check = checkGuard(getRequest(), "booking", guard);
+    if (check !== "ok") return { ok: false, error: guardMessage(check) };
     const res = await apiFetch("/api/shops/" + shop + "/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,6 +84,8 @@ export interface PublicBookingDetail {
   canReschedule: boolean;
   cancelNoticeHours: number;
   horizonDays: number;
+  canReview: boolean;
+  review: PublicReview | null;
 }
 
 const tokenRe = /^[a-f0-9]{16,64}$/;
@@ -117,7 +125,6 @@ export const reschedulePublicBooking = createServerFn({ method: "POST" })
     return { ok: true, booking: await res.json() };
   });
 
-// Same zone as shopZone in api/models.go.
 const zone = "America/El_Salvador";
 
 export const weekdayShort = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -141,7 +148,6 @@ export function getMonthShort(locale: "es" | "en" = "es") {
   return monthShortByLocale[locale];
 }
 
-/** Today (plus `offsetDays`) in the shop's time zone as YYYY-MM-DD. */
 export function shopToday(offsetDays = 0, timeZone = zone) {
   const now = new Date(Date.now() + offsetDays * 86400000);
   try {
@@ -183,11 +189,19 @@ export function buildIcsContent(opts: { title: string; startsAt: string; endsAt:
   ].join("\r\n");
 }
 
-/** Formats a shop-local "YYYY-MM-DDTHH:MM" for people, e.g. "martes 18 de febrero, 10:00". */
 export function formatLocal(value: string, withTime = true, locale: "es" | "en" = "es") {
   const [date, time] = value.split("T");
   const [y, m, d] = date.split("-").map(Number);
   const label = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-SV", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
     .format(new Date(Date.UTC(y, m - 1, d)));
   return withTime && time ? label + ", " + time : label;
+}
+
+export function groupSlots(slots: string[], t: (key: "booking.morning" | "booking.afternoon" | "booking.evening") => string) {
+  const groups = [
+    { label: t("booking.morning"), items: slots.filter((s) => s < "12:00") },
+    { label: t("booking.afternoon"), items: slots.filter((s) => s >= "12:00" && s < "18:00") },
+    { label: t("booking.evening"), items: slots.filter((s) => s >= "18:00") },
+  ];
+  return groups.filter((group) => group.items.length);
 }

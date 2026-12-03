@@ -14,7 +14,6 @@
 		-Server
 	}
 
-	# The Go API is internal: the web server is its only client.
 	respond /api/* 404
 
 	reverse_proxy web:3000

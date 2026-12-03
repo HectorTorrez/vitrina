@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, CalendarX2, Check, ChevronDown, Clock, CreditCard, HelpCircle, ImageIcon, MapPin, Plus, RotateCcw, Store, Truck } from "lucide-react";
+import { CalendarCheck, CalendarX2, Check, ChevronDown, Clock, CreditCard, HelpCircle, ImageIcon, MapPin, Plus, RotateCcw, Star, Store, Truck } from "lucide-react";
 import { hasSurcharges, isProductAvailable, paymentMethodLabel, price, productImage, type Product, type Shop, type ShopStyle } from "../catalog";
+import { mediaVariant, responsiveImage } from "../media";
 import { useI18n, type Locale } from "../i18n";
 import { buttonRadiusClass, cardAspectClass, cardRadiusClass, getTheme, isDarkColor, storeFontStylesheetUrl, themeStyle } from "../themes";
+import type { RatingStat } from "../reviews";
+import { RatingInline, ratingLabel } from "./StoreReviews";
 import { cn } from "@/lib/utils";
 
-/** Themed, container-query driven wrapper; the panel preview renders the same tree in a small box. */
 export function StoreFrame({ theme, accentColor, backgroundUrl, style, className, children }: {
   theme: string; accentColor?: string; backgroundUrl?: string; style?: ShopStyle; className?: string; children: ReactNode;
 }) {
@@ -26,7 +28,7 @@ export function StoreFrame({ theme, accentColor, backgroundUrl, style, className
       style={{
         ...themeStyle(theme, accentColor, style),
         ...(backgroundUrl && {
-          backgroundImage: `linear-gradient(var(--store-veil), var(--store-veil)), url("${backgroundUrl}")`,
+          backgroundImage: `linear-gradient(var(--store-veil), var(--store-veil)), url("${mediaVariant(backgroundUrl, 1600)}")`,
           backgroundPosition: "center top",
           backgroundSize: "cover",
         }),
@@ -48,7 +50,7 @@ export function AnnouncementBar({ text }: { text?: string }) {
 }
 
 export function ShopAvatar({ name, logoUrl, className }: { name: string; logoUrl?: string; className?: string }) {
-  if (logoUrl) return <img src={logoUrl} alt="" className={cn("shrink-0 rounded-full bg-store-surface object-cover", className)} />;
+  if (logoUrl) return <img src={mediaVariant(logoUrl, 320)} alt="" className={cn("shrink-0 rounded-full bg-store-surface object-cover", className)} />;
   const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "V";
   return (
     <span className={cn("grid shrink-0 place-items-center rounded-full bg-store-accent font-store font-semibold text-store-accent-ink", className)} aria-hidden="true">
@@ -106,7 +108,6 @@ export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<S
           Facebook
         </a>
       )}
-      {/* An address without a map link is plain info, shown with the shop facts in ShopHero. */}
       {shop.mapUrl && (
         <a className={chip} href={shop.mapUrl} target="_blank" rel="noreferrer">
           <MapPin className="size-4 shrink-0" /> <span className="max-w-[240px] truncate">{shop.address || "Maps"}</span>
@@ -116,7 +117,7 @@ export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<S
   );
 }
 
-export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop, "name" | "description" | "logoUrl" | "instagram" | "tiktok" | "facebook" | "website" | "address" | "mapUrl" | "whatsapp" | "style" | "delivery" | "paymentMethods" | "currency">; bookable: boolean; onWhatsAppClick?: () => void }) {
+export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop, "reviews" | "name" | "description" | "logoUrl" | "instagram" | "tiktok" | "facebook" | "website" | "address" | "mapUrl" | "whatsapp" | "style" | "delivery" | "paymentMethods" | "currency">; bookable: boolean; onWhatsAppClick?: () => void }) {
   const { locale, t } = useI18n();
   const en = locale === "en";
   const layout = shop.style?.heroLayout || "left";
@@ -131,8 +132,8 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
         ? `${en ? "Delivery" : "Envío"} · ${price(delivery.deliveryFeeCents, locale, shop.currency)}`
         : (en ? "Home delivery" : "Envío a domicilio")
     : "";
-  // Plain facts about the shop (not clickable), kept apart from the link chips so they don't read as buttons.
   const facts = [
+    shop.reviews?.count && { key: "rating", icon: Star, label: ratingLabel(shop.reviews, locale), href: "#opiniones" },
     bookable && { key: "bookings", icon: CalendarCheck, label: t("store.onlineBookings") },
     !shop.mapUrl && shop.address?.trim() && { key: "address", icon: MapPin, label: shop.address.trim() },
     delivery?.pickupEnabled && { key: "pickup", icon: Store, label: en ? "Store pickup" : "Retiro en local" },
@@ -142,7 +143,7 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
       icon: CreditCard,
       label: (en ? "Payment: " : "Pago: ") + paymentMethods.map((m) => paymentMethodLabel(m, locale)).join(", "),
     },
-  ].filter((fact): fact is { key: string; icon: typeof Store; label: string } => Boolean(fact));
+  ].filter((fact): fact is { key: string; icon: typeof Store; label: string; href?: string } => Boolean(fact));
 
   return (
     <section className={cn(
@@ -165,10 +166,10 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
       <SocialLinks shop={shop} onWhatsAppClick={onWhatsAppClick} className={cn(centered && "justify-center")} />
       {facts.length > 0 && (
         <ul className={cn("flex flex-wrap items-center gap-x-5 gap-y-2 text-sm", centered && "justify-center")}>
-          {facts.map(({ key, icon: Icon, label }) => (
+          {facts.map(({ key, icon: Icon, label, href }) => (
             <li key={key} className="inline-flex items-center gap-1.5">
-              <Icon className="size-4 shrink-0 text-store-muted" aria-hidden="true" />
-              {label}
+              <Icon className={cn("size-4 shrink-0 text-store-muted", key === "rating" && "fill-current text-store-accent")} aria-hidden="true" />
+              {href ? <a href={href} className="underline-offset-4 hover:underline">{label}</a> : label}
             </li>
           ))}
         </ul>
@@ -177,12 +178,14 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
   );
 }
 
-export function ProductImage({ product, className, priority = false }: { product: Product; className?: string; priority?: boolean }) {
+export function ProductImage({ product, className, priority = false, sizes = "(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 50vw" }: {
+  product: Product; className?: string; priority?: boolean; sizes?: string;
+}) {
   const src = productImage(product);
   return src
     ? (
       <img
-        src={src}
+        {...responsiveImage(src, sizes)}
         alt=""
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : undefined}
@@ -229,7 +232,9 @@ export function ProductCard({
   inCartQty = 0,
   atStockLimit = false,
   priority = false,
+  rating,
 }: {
+  rating?: RatingStat;
   product: Product;
   style?: ShopStyle;
   currency?: string;
@@ -286,6 +291,7 @@ export function ProductCard({
         <div className="grid min-w-0 flex-1 gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate leading-snug font-semibold group-hover:underline group-hover:underline-offset-4">{titleNode}</h3>
+            <RatingInline stat={rating} />
             {tag && <span className="rounded-full bg-store-accent px-2 py-0.5 text-[11px] font-semibold text-store-accent-ink">{tag}</span>}
             {lowStock && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">{lowStock}</span>}
             {service && (
@@ -363,6 +369,7 @@ export function ProductCard({
       </div>
       <div className="grid gap-0.5 px-0.5">
         <h3 className="leading-snug font-semibold group-hover:underline group-hover:underline-offset-4">{titleNode}</h3>
+        <RatingInline stat={rating} />
         <div className="flex flex-wrap items-baseline gap-2">
           <p className={cn("text-sm", avail ? "font-mono" : "text-store-muted")}>{productPrice(product, locale, currency)}</p>
           {hasCompare && <span className="font-mono text-xs text-store-muted line-through">{price(product.compareAtCents!, locale, currency)}</span>}

@@ -47,11 +47,21 @@ func catalogRoutes(mux *http.ServeMux, db *gorm.DB) {
 
 	mux.HandleFunc("GET /api/shops/{slug}", func(w http.ResponseWriter, r *http.Request) {
 		var s shop
-		err := db.WithContext(r.Context()).Preload("Products", visibleProducts).Take(&s, "slug = ?", r.PathValue("slug")).Error
+		q := db.WithContext(r.Context())
+		err := q.Preload("Products", visibleProducts).Take(&s, "slug = ?", r.PathValue("slug")).Error
 		if err != nil {
 			writeError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, s)
+		reviews, err := loadReviewSummary(q, s)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, struct {
+			shop
+			Reviews  reviewSummary `json:"reviews"`
+			Waitlist bool          `json:"waitlist"`
+		}{s, reviews, emailDelivery != nil})
 	})
 }

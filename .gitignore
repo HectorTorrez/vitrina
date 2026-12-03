@@ -11,3 +11,6 @@ dist/
 deploy/.env
 deploy/backups/
 api/uploads/
+
+web/test-results/
+web/playwright-report/

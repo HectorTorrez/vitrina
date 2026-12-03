@@ -39,7 +39,6 @@ export function PhoneCountrySelect({ value, options, onChange, onFocus, onBlur, 
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} collisionPadding={12} aria-label="Seleccionar país"
           onCloseAutoFocus={(event) => {
-            // The phone input takes focus after a country is selected.
             if (document.activeElement?.getAttribute("type") === "tel") event.preventDefault();
           }}
           className="z-50 w-72 max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg">

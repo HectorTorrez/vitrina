@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import { Tooltip } from "radix-ui";
 import {
-  ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Download, LayoutGrid, LogOut, Menu, MessageCircle, Package, Palette, PanelLeftClose, PanelLeftOpen, Plus, QrCode, ShoppingBag, Sparkles, Store, TrendingUp, Users,
+  ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Download, LayoutGrid, LogOut, Menu, MessageCircle, MessageSquareQuote, Package, Palette, PanelLeftClose, PanelLeftOpen, Plus, QrCode, ShoppingBag, Sparkles, Store, TrendingUp, Users,
   type LucideIcon,
 } from "lucide-react";
 import { getPanel, type PanelShop } from "../panel";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
+import { mediaVariant } from "../media";
 import { cn } from "@/lib/utils";
 
 const PanelAgenda = lazy(() => import("../PanelAgenda").then((m) => ({ default: m.PanelAgenda })));
@@ -24,6 +25,7 @@ const PanelCatalog = lazy(() => import("../PanelCatalog").then((m) => ({ default
 const PanelOrders = lazy(() => import("../PanelOrders").then((m) => ({ default: m.PanelOrders })));
 const ProfileEditor = lazy(() => import("../PanelProfile").then((m) => ({ default: m.ProfileEditor })));
 const CreateShopWizard = lazy(() => import("../PanelProfile").then((m) => ({ default: m.CreateShopWizard })));
+const PanelReviews = lazy(() => import("../PanelReviews").then((m) => ({ default: m.PanelReviews })));
 const PanelTeam = lazy(() => import("../PanelTeam").then((m) => ({ default: m.PanelTeam })));
 const StoryCardSheet = lazy(() => import("../StoryCardSheet").then((m) => ({ default: m.StoryCardSheet })));
 
@@ -44,8 +46,8 @@ function PanelSectionSkeleton() {
   );
 }
 
-type Section = "inicio" | "catalogo" | "pedidos" | "agenda" | "tienda" | "equipo" | "alta";
-const sections: Section[] = ["inicio", "catalogo", "pedidos", "agenda", "tienda", "equipo", "alta"];
+type Section = "inicio" | "catalogo" | "pedidos" | "agenda" | "opiniones" | "tienda" | "equipo" | "alta";
+const sections: Section[] = ["inicio", "catalogo", "pedidos", "agenda", "opiniones", "tienda", "equipo", "alta"];
 
 export const Route = createFileRoute("/panel")({
   validateSearch: (search: Record<string, unknown>): { seccion?: Section; tienda?: string } => ({
@@ -110,7 +112,7 @@ function Panel() {
     if (!sec) return false;
     if (sec === "alta") return panel.operator || !shop;
     if (!shop) return false;
-    if (sec === "catalogo") return canCatalog;
+    if (sec === "catalogo" || sec === "opiniones") return canCatalog;
     if (sec === "tienda" || sec === "equipo") return canOwner;
     return true;
   };
@@ -130,6 +132,7 @@ function Panel() {
     ...(canCatalog ? [{ value: "catalogo" as const, label: t("panel.nav.catalog"), icon: Package }] : []),
     { value: "pedidos", label: locale === "en" ? "Orders" : "Pedidos", icon: ShoppingBag },
     { value: "agenda", label: t("panel.nav.agenda"), icon: CalendarDays },
+    ...(canCatalog ? [{ value: "opiniones" as const, label: locale === "en" ? "Reviews" : "Opiniones", icon: MessageSquareQuote }] : []),
     ...(canOwner
       ? [
           { value: "tienda" as const, label: t("panel.nav.shop"), icon: Palette },
@@ -258,6 +261,7 @@ function Panel() {
           {section === "catalogo" && shop && canCatalog && <PanelCatalog key={shop.slug} shop={shop} />}
           {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} />}
           {section === "agenda" && shop && <PanelAgenda key={shop.slug} shop={shop} />}
+          {section === "opiniones" && shop && canCatalog && <PanelReviews key={shop.slug} shop={shop} />}
           {section === "tienda" && shop && canOwner && (
             <div className="grid min-w-0 grid-cols-1 gap-6">
               <SectionHead label={t("profile.sectionLabel")} title={t("profile.sectionTitle")} text={t("profile.sectionText")} />
@@ -303,7 +307,7 @@ function ShopBadge({ name, slug, logoUrl }: { name: string; slug: string; logoUr
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       {logoUrl
-        ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
+        ? <img src={mediaVariant(logoUrl, 160)} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
         : <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand font-display text-sm font-bold text-ink-dark">{name.trim()[0]?.toUpperCase() ?? "V"}</span>}
       <span className="grid min-w-0 text-left group-data-[compact]/sidebar:sr-only">
         <span className="truncate text-sm font-semibold">{name}</span>

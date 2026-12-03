@@ -70,6 +70,7 @@ func mediaRoutes(mux *http.ServeMux, db *gorm.DB) {
 			http.Error(w, "No se pudo guardar la foto", http.StatusInternalServerError)
 			return
 		}
+		go pregenerateVariants(dir, name)
 		writeJSON(w, http.StatusCreated, map[string]string{"url": "/media/" + name})
 	}))
 
@@ -78,6 +79,15 @@ func mediaRoutes(mux *http.ServeMux, db *gorm.DB) {
 		if !mediaName.MatchString(name) {
 			http.NotFound(w, r)
 			return
+		}
+		if width, ok := parseVariantWidth(r.URL.Query().Get("w")); ok {
+			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			if serveVariant(w, r, dir, name, width) {
+				return
+			}
 		}
 		file, err := os.Open(filepath.Join(dir, name))
 		if err != nil {
@@ -91,9 +101,13 @@ func mediaRoutes(mux *http.ServeMux, db *gorm.DB) {
 			return
 		}
 		w.Header().Set("Content-Type", contentTypes[name[strings.LastIndexByte(name, '.')+1:]])
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'")
+		writeMediaHeaders(w)
 		http.ServeContent(w, r, "", info.ModTime(), file)
 	})
+}
+
+func writeMediaHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
 }

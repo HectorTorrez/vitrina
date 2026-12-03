@@ -3,15 +3,18 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Share2, ShoppingBag } from "lucide-react";
 import { trackEvent } from "../analytics";
-import { acceptsBookings, isProductAvailable, shopQuery, price, productImage, productImages, totalPrice, type Product, type ShopStyle } from "../catalog";
+import { acceptsBookings, isProductAvailable, shopQuery, price, productImage, productImages, totalPrice, type Product, type Shop, type ShopStyle } from "../catalog";
+import { mediaVariant, responsiveImage } from "../media";
 import { useI18n } from "../i18n";
 import { useShopRealtime } from "../realtime";
-import { htmlLang, pageHead, resolveShopLocale, shopLocalBusinessSchema } from "../seo";
+import { htmlLang, pageHead, resolveShopLocale, shareImage, shopAppHead, shopLocalBusinessSchema } from "../seo";
 import { PublicBooking } from "../PublicBooking";
 import { useCart } from "../store/CartContext";
 import { StoreLayout } from "../store/StoreLayout";
 import { badgeLabel, lowStockLabel, ProductCard, ProductImage, WhatsAppIcon } from "../store/StoreParts";
-import { buttonRadiusClass, cardRadiusClass, storeFontStylesheetUrl } from "../themes";
+import { RatingInline, StoreReviews, WaitlistForm } from "../store/StoreReviews";
+import type { RatingStat } from "../reviews";
+import { buttonRadiusClass, cardRadiusClass, getTheme, storeFontStylesheetUrl } from "../themes";
 import { cn } from "@/lib/utils";
 import { useCopied } from "@/lib/useCopied";
 
@@ -31,7 +34,9 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
     const url = shopUrl + "/" + p.slug;
     const path = productImage(p);
     const image = path && new URL(path, origin).href;
+    const preview = shareImage(path?.endsWith(".svg") ? undefined : path, origin, params.shop);
     const images = productImages(p).map((src) => new URL(src, origin).href);
+    const reviewStat = loaderData.reviews?.byProduct[p.slug];
     const service = p.kind === "service";
     const displayedPrice = totalPrice(p);
     const kindLabel = shopLocale === "en"
@@ -56,7 +61,7 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
       title: p.name + " · " + name,
       description,
       url,
-      image,
+      image: preview,
       locale: shopLocale,
       structuredData: {
         "@graph": [
@@ -74,6 +79,9 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
             description: p.description || summary,
             image: images.length > 1 ? images : image,
             offers: offer,
+            ...(reviewStat?.count ? {
+              aggregateRating: { "@type": "AggregateRating", ratingValue: reviewStat.average, reviewCount: reviewStat.count, bestRating: 5, worstRating: 1 },
+            } : {}),
             ...(service ? { provider: { "@id": shopUrl + "#negocio" } } : {}),
           },
           {
@@ -87,7 +95,12 @@ export const Route = createFileRoute("/tienda/$shop/$product")({
         ],
       },
     });
-    return fontUrl ? { ...meta, links: [...meta.links, { rel: "stylesheet", href: fontUrl }] } : meta;
+    const app = shopAppHead(loaderData, getTheme(loaderData.theme).colors.bg);
+    return {
+      ...meta,
+      meta: [...meta.meta, ...app.meta],
+      links: [...meta.links, ...app.links, ...(fontUrl ? [{ rel: "stylesheet", href: fontUrl }] : [])],
+    };
   },
   component: Details,
 });
@@ -124,7 +137,7 @@ function Details() {
         <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
           <ProductGallery key={p.slug} product={p} style={data.style} />
         </div>
-        <Order key={p.slug} shopSlug={params.shop} product={p} phone={data.whatsapp} currency={data.currency} style={data.style}
+        <Order key={p.slug} shop={data} rating={data.reviews?.byProduct[p.slug]} shopSlug={params.shop} product={p} phone={data.whatsapp} currency={data.currency} style={data.style}
           booking={bookable ? (
             <PublicBooking
               shop={params.shop}
@@ -133,9 +146,13 @@ function Details() {
               horizonDays={data.bookingConfig?.horizonDays}
               staff={data.staff}
               service={p}
+              waitlist={data.waitlist}
+              style={data.style}
             />
           ) : null} />
       </div>
+
+      <StoreReviews shop={data} productSlug={p.slug} />
 
       {others.length > 0 && (
         <section className="mt-16 grid gap-6 border-t border-store-rule pt-10 @3xl:mt-20">
@@ -145,6 +162,7 @@ function Details() {
               <ProductCard
                 key={item.slug}
                 product={item}
+                rating={data.reviews?.byProduct[item.slug]}
                 style={data.style}
                 currency={data.currency}
                 link={{ shop: params.shop, product: item.slug }}
@@ -166,7 +184,7 @@ function ProductGallery({ product, style }: { product: Product; style?: ShopStyl
   if (images.length < 2) {
     return (
       <div className={cn("aspect-[4/5] overflow-hidden bg-store-soft @3xl:aspect-square", radius)}>
-        <ProductImage product={product} priority />
+        <ProductImage product={product} priority sizes="(min-width: 768px) 50vw, 100vw" />
       </div>
     );
   }
@@ -201,7 +219,7 @@ function ProductGallery({ product, style }: { product: Product; style?: ShopStyl
           {images.map((src, index) => (
             <div key={src + index} className="size-full shrink-0 snap-center">
               <img
-                src={src}
+                {...responsiveImage(src, "(min-width: 768px) 50vw, 100vw")}
                 alt={`${product.name} · foto ${index + 1} de ${images.length}`}
                 loading={index === 0 ? "eager" : "lazy"}
                 fetchPriority={index === 0 ? "high" : undefined}
@@ -221,6 +239,7 @@ function ProductGallery({ product, style }: { product: Product; style?: ShopStyl
           <button
             key={index}
             type="button"
+            tabIndex={-1}
             onClick={() => scrollTo(index)}
             className={cn(
               "h-1.5 rounded-full transition-all",
@@ -237,7 +256,7 @@ function ProductGallery({ product, style }: { product: Product; style?: ShopStyl
             className={cn("size-20 shrink-0 overflow-hidden rounded-xl ring-2 transition",
               index === current ? "ring-store-ink" : "ring-transparent opacity-70 hover:opacity-100")}
           >
-            <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
+            <img src={mediaVariant(src, 160)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
           </button>
         ))}
       </div>
@@ -260,7 +279,10 @@ function ShareButton({ url, title }: { url: string; title: string }) {
   );
 }
 
-function Order({ shopSlug, product, phone, currency, style, booking }: { shopSlug: string; product: Product; phone: string; currency?: string; style?: ShopStyle; booking: ReactNode }) {
+function Order({ shop, rating, shopSlug, product, phone, currency, style, booking }: {
+  shop: Pick<Shop, "slug" | "style" | "waitlist">; rating?: RatingStat;
+  shopSlug: string; product: Product; phone: string; currency?: string; style?: ShopStyle; booking: ReactNode;
+}) {
   const btnRadius = buttonRadiusClass(style?.radius);
   const { locale, t } = useI18n();
   const cart = useCart();
@@ -298,6 +320,9 @@ function Order({ shopSlug, product, phone, currency, style, booking }: { shopSlu
           )}
         </div>
         <h1 className="font-store text-[clamp(2.2rem,6cqw,3.75rem)] leading-[1.05] font-medium tracking-[-0.03em]">{product.name}</h1>
+        {rating?.count ? (
+          <a href="#opiniones" className="w-fit text-sm hover:underline hover:underline-offset-4"><RatingInline stat={rating} className="text-sm" /></a>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <p className="font-mono text-2xl font-medium" aria-live="polite">
             {avail ? price(total, locale, currency) : soldOut ? (locale === "en" ? "Sold out" : "Agotado") : t("store.unavailable")}
@@ -419,11 +444,14 @@ function Order({ shopSlug, product, phone, currency, style, booking }: { shopSlu
           )}
         </div>
       ) : (
-        <p className={cn("border border-store-rule bg-store-surface p-4 text-store-muted", cardRadiusClass(style?.radius))}>
-          {soldOut
-            ? (locale === "en" ? "This item is currently sold out." : "Este producto está agotado por el momento.")
-            : t("store.optionUnavailable")}
-        </p>
+        <div className={cn("grid gap-4 border border-store-rule bg-store-surface p-4", cardRadiusClass(style?.radius))}>
+          <p className="text-store-muted">
+            {soldOut
+              ? (locale === "en" ? "This item is currently sold out." : "Este producto está agotado por el momento.")
+              : t("store.optionUnavailable")}
+          </p>
+          <WaitlistForm shop={shop} product={product} />
+        </div>
       )}
     </section>
   );

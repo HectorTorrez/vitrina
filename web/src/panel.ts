@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { apiFetch } from "./api";
 import type { Shop } from "./catalog";
 import type { PanelOrder, ShopCoupon } from "./orders";
+import type { PanelReview } from "./reviews";
 
 export type Profile = Omit<Shop, "slug" | "products" | "origin">;
 export interface Booking {
@@ -66,6 +67,8 @@ export type PanelShop = Omit<Shop, "origin"> & {
   orders?: PanelOrder[];
   coupons?: ShopCoupon[];
   analytics?: ShopAnalytics;
+  reviews?: PanelReview[];
+  waitlist?: Record<string, number>;
 };
 export interface PanelAccess {
   email: string;

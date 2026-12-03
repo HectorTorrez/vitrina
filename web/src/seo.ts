@@ -1,3 +1,4 @@
+import { mediaVariant } from "./media";
 import type { Shop } from "./catalog";
 import type { Locale } from "./i18n";
 
@@ -115,8 +116,32 @@ export function pageHead({ title, description, url, image, structuredData, index
     ],
     scripts: [{
       type: "application/ld+json",
-      // Keep merchant-supplied text from closing the script while preserving valid JSON.
       children: JSON.stringify({ "@context": "https://schema.org", ...structuredData }).replace(/</g, "\\u003c"),
     }],
   };
+}
+
+export function shopAppHead(shop: { slug: string; name: string; theme: string; style?: { bgColor?: string } }, themeColor: string) {
+  const base = "/tienda/" + shop.slug;
+  return {
+    meta: [
+      { name: "theme-color", content: shop.style?.bgColor || themeColor },
+      { name: "apple-mobile-web-app-title", content: Array.from(shop.name).slice(0, 24).join("") },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+    ],
+    links: [
+      { rel: "manifest", href: base + "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: base + "/icono.png?size=180" },
+    ],
+  };
+}
+
+export function shopShareCard(origin: string, slug: string) {
+  return origin + "/tienda/" + slug + "/compartir.png";
+}
+
+export function shareImage(src: string | undefined, origin: string, slug: string) {
+  if (!src) return shopShareCard(origin, slug);
+  return new URL(mediaVariant(src, 1280), origin).href;
 }

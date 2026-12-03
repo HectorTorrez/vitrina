@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 )
 
-// Import the previous catalog before inserting demo records. Existing destination keys cause a rollback.
 func importCatalog(dest *gorm.DB, path string) error {
 	absolute, err := filepath.Abs(path)
 	if err != nil {

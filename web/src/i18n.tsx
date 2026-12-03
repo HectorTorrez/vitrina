@@ -50,7 +50,6 @@ export function writeLocaleCookie(locale: Locale) {
 
 export const messages = {
   es: {
-    // Common
     "common.back": "Atrás",
     "common.cancel": "Cancelar",
     "common.continue": "Continuar",
@@ -76,7 +75,6 @@ export const messages = {
     "common.sessionExpired": "Tu sesión venció",
     "common.language": "Idioma",
 
-    // Landing
     "landing.nav.features": "Funciones",
     "landing.nav.how": "Cómo funciona",
     "landing.nav.login": "Ingresar",
@@ -116,7 +114,6 @@ export const messages = {
     "landing.footer.tagline": "Catálogos y citas para negocios en línea",
     "landing.footer.sellerAccess": "Acceso para vendedores",
 
-    // Auth
     "auth.perk1": "Tu catálogo, tu agenda y tus citas en un solo lugar.",
     "auth.perk2": "Entrás sin contraseña, con un enlace a tu correo.",
     "auth.perk3": "Funciona igual desde el celular.",
@@ -136,6 +133,7 @@ export const messages = {
     "auth.login.errEmail": "Ingresá un correo electrónico válido.",
     "auth.login.errLink": "El enlace venció, ya se usó o es inválido. Pedí otro para ingresar.",
     "auth.login.errService": "No se pudo procesar la solicitud. Intentá de nuevo en unos minutos.",
+    "auth.errLimit": "Hiciste demasiados intentos. Esperá un rato y volvé a intentar.",
     "auth.signup.step1": "Tu negocio",
     "auth.signup.step2": "Tu correo",
     "auth.signup.title1": "Tu vitrina, lista hoy",
@@ -165,7 +163,6 @@ export const messages = {
     "auth.confirm.note": "¿El enlace no funciona?",
     "auth.confirm.requestNew": "Pedí otro",
 
-    // Storefront
     "store.writeUs": "Escribinos",
     "store.madeWith": "Hecho con",
     "store.sellerAccess": "Acceso para vendedores",
@@ -202,7 +199,6 @@ export const messages = {
     "store.waHelloProduct": "Hola, quisiera pedir ",
     "store.yourShop": "Tu tienda",
 
-    // Booking
     "booking.title": "Reservar cita",
     "booking.otherDate": "Otra fecha",
     "booking.today": "hoy",
@@ -222,7 +218,6 @@ export const messages = {
     "booking.errLoad": "No se pudo consultar la agenda",
     "booking.errSubmit": "No se pudo reservar. Intentá de nuevo.",
 
-    // Panel
     "panel.nav.home": "Inicio",
     "panel.nav.catalog": "Catálogo",
     "panel.nav.agenda": "Agenda",
@@ -262,7 +257,6 @@ export const messages = {
     "panel.overview.customize": "Personalizar tienda",
     "panel.overview.customizeDesc": "Tema, descripción, redes y horario.",
 
-    // Panel Profile
     "profile.sectionLabel": "Mi tienda",
     "profile.sectionTitle": "Perfil público",
     "profile.sectionText": "Nombre, apariencia, contacto y horario. Mirá los cambios en vivo antes de guardar.",
@@ -305,7 +299,6 @@ export const messages = {
     "profile.phone": "Celular",
     "profile.desktop": "Computadora",
 
-    // Panel Catalog
     "catalog.title": "Productos y servicios",
     "catalog.text": "El orden de esta lista es el de tu tienda. Cambialo con las flechas o desde el menú ···.",
     "catalog.newItem": "Nueva ficha",
@@ -329,7 +322,6 @@ export const messages = {
     "catalog.deleteDesc": "La ficha y su enlace dejarán de existir. Si solo querés retirarla un tiempo, ocultala.",
     "catalog.hide": "Ocultar",
 
-    // Panel Agenda
     "agenda.title": "Citas",
     "agenda.schedule": "Agendar cita",
     "agenda.needService": "Publicá un servicio disponible para agendar nuevas citas.",
@@ -350,7 +342,6 @@ export const messages = {
     "agenda.writeWa": "Escribir por WhatsApp",
   },
   en: {
-    // Common
     "common.back": "Back",
     "common.cancel": "Cancel",
     "common.continue": "Continue",
@@ -376,7 +367,6 @@ export const messages = {
     "common.sessionExpired": "Your session expired",
     "common.language": "Language",
 
-    // Landing
     "landing.nav.features": "Features",
     "landing.nav.how": "How it works",
     "landing.nav.login": "Sign in",
@@ -416,7 +406,6 @@ export const messages = {
     "landing.footer.tagline": "Online catalogs and bookings for local businesses",
     "landing.footer.sellerAccess": "Seller sign in",
 
-    // Auth
     "auth.perk1": "Your catalog, schedule, and bookings in one place.",
     "auth.perk2": "Passwordless sign-in with an email link.",
     "auth.perk3": "Works seamlessly on mobile.",
@@ -436,6 +425,7 @@ export const messages = {
     "auth.login.errEmail": "Please enter a valid email address.",
     "auth.login.errLink": "This link expired, was already used, or is invalid. Request a new one.",
     "auth.login.errService": "Could not process your request. Please try again in a few minutes.",
+    "auth.errLimit": "Too many attempts. Please wait a while and try again.",
     "auth.signup.step1": "Your business",
     "auth.signup.step2": "Your email",
     "auth.signup.title1": "Your storefront, ready today",
@@ -465,7 +455,6 @@ export const messages = {
     "auth.confirm.note": "Link not working?",
     "auth.confirm.requestNew": "Request a new one",
 
-    // Storefront
     "store.writeUs": "Message us",
     "store.madeWith": "Made with",
     "store.sellerAccess": "Seller sign in",
@@ -502,7 +491,6 @@ export const messages = {
     "store.waHelloProduct": "Hi, I'd like to order ",
     "store.yourShop": "Your shop",
 
-    // Booking
     "booking.title": "Book appointment",
     "booking.otherDate": "Other date",
     "booking.today": "today",
@@ -522,7 +510,6 @@ export const messages = {
     "booking.errLoad": "Could not load available times",
     "booking.errSubmit": "Could not complete booking. Please try again.",
 
-    // Panel
     "panel.nav.home": "Home",
     "panel.nav.catalog": "Catalog",
     "panel.nav.agenda": "Schedule",
@@ -562,7 +549,6 @@ export const messages = {
     "panel.overview.customize": "Customize shop",
     "panel.overview.customizeDesc": "Theme, description, links, and hours.",
 
-    // Panel Profile
     "profile.sectionLabel": "My shop",
     "profile.sectionTitle": "Public profile",
     "profile.sectionText": "Name, appearance, contact, and hours. Preview changes live before saving.",
@@ -605,7 +591,6 @@ export const messages = {
     "profile.phone": "Mobile",
     "profile.desktop": "Desktop",
 
-    // Panel Catalog
     "catalog.title": "Products & services",
     "catalog.text": "The order here matches your storefront. Change it with the arrows or the ··· menu.",
     "catalog.newItem": "New item",
@@ -629,7 +614,6 @@ export const messages = {
     "catalog.deleteDesc": "This item and its link will be removed. If you only want to pause it, hide it instead.",
     "catalog.hide": "Hide",
 
-    // Panel Agenda
     "agenda.title": "Bookings",
     "agenda.schedule": "Add booking",
     "agenda.needService": "Publish an available service to schedule bookings.",

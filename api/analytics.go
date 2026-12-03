@@ -120,7 +120,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 	since14 := now.AddDate(0, 0, -14)
 	sub := db.Model(&shopMembership{}).Select("shop_slug").Where("seller_email = ?", email)
 
-	// 1. Event counts for current 30d and previous 30d.
 	type countRow struct {
 		ShopSlug  string
 		EventType string
@@ -159,7 +158,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		result[row.ShopSlug] = stat
 	}
 
-	// 2. Bookings & Orders counts (current 30d and previous 30d).
 	type periodCountRow struct {
 		ShopSlug string
 		Period   string
@@ -199,7 +197,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 3. Top viewed items (last 30d).
 	type topRow struct {
 		ShopSlug   string
 		TargetSlug string
@@ -221,7 +218,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 4. Sources breakdown (last 30d, shop_view events).
 	type srcRow struct {
 		ShopSlug string
 		Source   string
@@ -243,7 +239,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 5. 14-day daily trend.
 	allSlugs := make([]string, 0, len(shopsBySlug))
 	for slug := range shopsBySlug {
 		allSlugs = append(allSlugs, slug)
@@ -311,7 +306,6 @@ func loadPanelAnalytics(db *gorm.DB, email string, shopsBySlug map[string]shop) 
 		}
 	}
 
-	// 6. Finalize conversion rates.
 	for slug := range shopsBySlug {
 		stat := result[slug]
 		stat.ConversionRate30d = computeConversionRate(stat.Views30d, stat.WhatsappClicks30d+stat.Bookings30d)

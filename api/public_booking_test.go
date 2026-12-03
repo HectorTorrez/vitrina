@@ -29,13 +29,11 @@ func TestValidatedHours(t *testing.T) {
 	if h, err := validatedHours(week); err != nil || h[1].Open != "09:00" {
 		t.Fatalf("valid week: %v %v", h, err)
 	}
-	// Split shift blocks
 	week[2] = dayHours{Blocks: []timeBlock{{Open: "14:00", Close: "18:00"}, {Open: "09:00", Close: "12:00"}}}
 	h, err := validatedHours(week)
 	if err != nil || len(h[2].Blocks) != 2 || h[2].Blocks[0].Open != "09:00" || h[2].Open != "09:00" || h[2].Close != "18:00" {
 		t.Fatalf("split shift normalization failed: %+v %v", h, err)
 	}
-	// Overlapping split blocks rejected
 	week[2] = dayHours{Blocks: []timeBlock{{Open: "09:00", Close: "13:00"}, {Open: "12:30", Close: "18:00"}}}
 	if _, err := validatedHours(week); err == nil {
 		t.Fatal("expected error for overlapping blocks")
@@ -44,7 +42,7 @@ func TestValidatedHours(t *testing.T) {
 
 func TestOpenSlotsSplitShiftAndBuffer(t *testing.T) {
 	loc := shopZone
-	day := time.Date(2027, 6, 14, 0, 0, 0, 0, loc) // Monday
+	day := time.Date(2027, 6, 14, 0, 0, 0, 0, loc)
 	now := day.Add(-24 * time.Hour)
 	hours := make([]dayHours, 7)
 	hours[time.Monday] = dayHours{
@@ -54,11 +52,6 @@ func TestOpenSlotsSplitShiftAndBuffer(t *testing.T) {
 	taken := []reservation{
 		{StartsAt: time.Date(2027, 6, 14, 9, 30, 0, 0, loc), EndsAt: time.Date(2027, 6, 14, 10, 0, 0, 0, loc)},
 	}
-	// 30-min service, 15-min buffer:
-	// Block 1 (09:00-11:00): 09:00 ends 09:30 (+15m buffer -> 09:45 overlaps 09:30), so 09:00 blocked.
-	// 10:15 starts after 10:00+15m, ends 10:45 -> free. 10:30 ends 11:00 -> free.
-	// Lunch gap 11:00-13:00 -> no slots.
-	// Block 2 (13:00-15:00): 13:00..14:30 (7 slots).
 	slots := openSlotsForSchedule(taken, hours, 15*time.Minute, time.Hour, 30*time.Minute, day, loc, now)
 	got := make([]string, len(slots))
 	for i, s := range slots {
@@ -173,7 +166,6 @@ func TestPublicBooking(t *testing.T) {
 		}
 	}
 
-	// Next Monday, so the whole day is in the future.
 	monday := time.Now().In(shopZone).AddDate(0, 0, 1)
 	for monday.Weekday() != time.Monday {
 		monday = monday.AddDate(0, 0, 1)
@@ -191,19 +183,19 @@ func TestPublicBooking(t *testing.T) {
 	if err := db.Model(&reservation{}).Where("shop_slug = ? AND phone = ?", slug, "50370000000").Update("phone", "70000000").Error; err != nil {
 		t.Fatal(err)
 	}
-	post(booking, 400) // taken
+	post(booking, 400)
 	off := booking
 	off.StartsAt, off.Phone = day+"T09:10", "50371111111"
-	post(off, 400) // not on the 15-minute grid
+	post(off, 400)
 	late := booking
 	late.StartsAt, late.Phone = day+"T11:30", "50371111111"
-	post(late, 400) // would end after closing
+	post(late, 400)
 	second := booking
 	second.StartsAt, second.Phone = day+"T10:00", "7000 0000"
 	post(second, 201)
 	third := booking
 	third.StartsAt = day + "T11:00"
-	post(third, 400) // per-phone limit, also when written without the country code
+	post(third, 400)
 	unknown := booking
 	unknown.Service, unknown.Phone = "nada", "50372222222"
 	post(unknown, 404)
@@ -218,7 +210,7 @@ func TestBookingEmailContentUsesShopTimezone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := time.Date(2027, 6, 15, 14, 30, 0, 0, ny) // 14:30 EDT = 12:30 El Salvador
+	start := time.Date(2027, 6, 15, 14, 30, 0, 0, ny)
 	b := reservation{
 		ShopSlug: "ny-studio",
 		Customer: "Alex",
@@ -308,7 +300,6 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 		return res
 	}
 
-	// Book two customers at the exact same time with "any available" -> should assign Ana and Luis!
 	first := book(publicBookingInput{Service: "corte", StartsAt: tomorrow + "T09:00", Customer: "Cliente 1", Phone: "+503 7000-0001", Email: "c1@example.com"})
 	second := book(publicBookingInput{Service: "corte", StartsAt: tomorrow + "T09:00", Customer: "Cliente 2", Phone: "+503 7000-0002", Email: "c2@example.com"})
 	if first.ManageToken == "" || second.ManageToken == "" {
@@ -318,7 +309,6 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 		t.Fatalf("expected distinct specialists assigned, got %q and %q", first.StaffName, second.StaffName)
 	}
 
-	// GET /api/bookings/{token}
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/bookings/"+first.ManageToken, nil))
 	if w.Code != http.StatusOK {
@@ -332,7 +322,6 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 		t.Fatalf("unexpected booking detail: %+v", detail)
 	}
 
-	// Reschedule into afternoon block (13:00)
 	reschedBody, _ := json.Marshal(map[string]string{"startsAt": tomorrow + "T13:00", "staffId": "ana"})
 	r := httptest.NewRequest(http.MethodPost, "/api/bookings/"+first.ManageToken+"/reschedule", bytes.NewReader(reschedBody))
 	r.Header.Set("Content-Type", "application/json")
@@ -348,7 +337,6 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 		t.Fatalf("unexpected rescheduled detail: %+v", detail)
 	}
 
-	// Test automatic reminders with fakeResend
 	sentTo := make(chan string, 10)
 	delivery := fakeResend(t, make(chan string, 10), func(_ *http.Request, to []string) {
 		for _, addr := range to {
@@ -357,21 +345,18 @@ func TestAgendaV2MultiStaffSelfServiceAndReminders(t *testing.T) {
 	})
 	start, _ := time.ParseInLocation(localMinute, tomorrow+"T13:00", shopZone)
 	sent, err := processBookingReminders(t.Context(), db, delivery, start.Add(-12*time.Hour))
-	if err != nil || sent != 2 { // c1 (12h before 13:00) and c2 (8h before 09:00) both within 24h reminder window
+	if err != nil || sent != 2 {
 		t.Fatalf("expected 2 first reminders, got %d err=%v", sent, err)
 	}
-	// Running again at same time should send 0 (idempotent)
 	sentAgain, err := processBookingReminders(t.Context(), db, delivery, start.Add(-12*time.Hour))
 	if err != nil || sentAgain != 0 {
 		t.Fatalf("expected 0 duplicate reminders, got %d err=%v", sentAgain, err)
 	}
-	// Running 1h before c1 should send 2nd reminder for c1
 	sent2, err := processBookingReminders(t.Context(), db, delivery, start.Add(-1*time.Hour))
 	if err != nil || sent2 != 1 {
 		t.Fatalf("expected 1 second reminder, got %d err=%v", sent2, err)
 	}
 
-	// Cancel via self-service token
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/bookings/"+first.ManageToken+"/cancel", nil))
 	if w.Code != http.StatusOK {

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CalendarDays, CalendarPlus, Check, Copy, Download, ExternalLink, Loader2, UserRound } from "lucide-react";
-import { buildIcsContent, createBooking, formatLocal, getMonthShort, getSlots, getWeekdayShort, googleCalendarUrl, shopToday } from "./booking";
-import type { Product, StaffMember } from "./catalog";
+import { buildIcsContent, createBooking, groupSlots, formatLocal, getMonthShort, getSlots, getWeekdayShort, googleCalendarUrl, shopToday } from "./booking";
+import type { Product, ShopStyle, StaffMember } from "./catalog";
+import { useFormGuard } from "./formGuard";
+import { WaitlistForm } from "./store/StoreReviews";
 import { useI18n, type Locale } from "./i18n";
 import { useShopRealtime } from "./realtime";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -16,15 +18,6 @@ function parts(date: string, locale: Locale) {
   return { day: d, weekday: getWeekdayShort(locale)[weekday], month: getMonthShort(locale)[m - 1] };
 }
 
-function groupSlots(slots: string[], t: (key: "booking.morning" | "booking.afternoon" | "booking.evening") => string) {
-  const groups = [
-    { label: t("booking.morning"), items: slots.filter((s) => s < "12:00") },
-    { label: t("booking.afternoon"), items: slots.filter((s) => s >= "12:00" && s < "18:00") },
-    { label: t("booking.evening"), items: slots.filter((s) => s >= "18:00") },
-  ];
-  return groups.filter((group) => group.items.length);
-}
-
 const fieldClass = "h-12 w-full rounded-xl border border-store-rule bg-store-surface px-4 text-base text-store-ink outline-none transition placeholder:text-store-muted focus:border-store-ink aria-invalid:border-red-500";
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,7 +28,11 @@ export function PublicBooking({
   horizonDays,
   staff,
   service,
+  waitlist,
+  style,
 }: {
+  waitlist?: boolean;
+  style?: ShopStyle;
   shop: string;
   shopName?: string;
   timeZone?: string;
@@ -79,7 +76,6 @@ export function PublicBooking({
     staleTime: 30_000,
   });
 
-  // Prefetch the next day's slots in the background so tapping tomorrow feels instant.
   useEffect(() => {
     const idx = days.indexOf(date);
     const nextDay = idx >= 0 ? days[idx + 1] : days[1];
@@ -92,12 +88,13 @@ export function PublicBooking({
   }, [queryClient, shop, service.slug, date, staffId, days]);
 
   const slots = slotsQuery.data?.slots ?? null;
+  const dayFull = Boolean(slotsQuery.data?.full);
+  const { honeypot, guard } = useFormGuard();
   const loadingSlots = slotsQuery.isPending;
   const slotError = slotsQuery.isError ? t("booking.errLoad") : (slotsQuery.data?.error ?? "");
 
   const slotsScrollRef = useRef<HTMLDivElement>(null);
 
-  // Clear selected time and reset scroll when switching date/staff.
   useEffect(() => {
     setTime("");
     slotsScrollRef.current?.scrollTo({ top: 0 });
@@ -136,6 +133,7 @@ export function PublicBooking({
         data: {
           shop,
           service: service.slug,
+          guard: guard(),
           staffId: staffId || undefined,
           startsAt: date + "T" + time,
           customer: customer.trim(),
@@ -240,7 +238,8 @@ export function PublicBooking({
   }
 
   return (
-    <form className="grid gap-5 rounded-3xl border border-store-rule bg-store-surface p-5 @3xl:p-6" onSubmit={submit} noValidate>
+    <form className="relative grid gap-5 rounded-3xl border border-store-rule bg-store-surface p-5 @3xl:p-6" onSubmit={submit} noValidate>
+      {honeypot}
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-store text-2xl">{t("booking.title")}</h2>
         <DatePicker
@@ -342,8 +341,11 @@ export function PublicBooking({
           {slots !== null && !slotError && (
             <div className={cn("grid min-h-full content-start gap-3 transition-opacity duration-150", loadingSlots && "pointer-events-none opacity-45")}>
               {slots.length === 0 ? (
-                <div className="flex h-72 items-center justify-center rounded-xl bg-store-soft px-4 text-center text-sm text-store-muted">
-                  {t("booking.noSlots")}
+                <div className="grid h-72 content-center justify-items-center gap-4 rounded-xl bg-store-soft px-4 text-center text-sm text-store-muted">
+                  <p>{t("booking.noSlots")}</p>
+                  {dayFull && (
+                    <WaitlistForm shop={{ slug: shop, style, waitlist }} product={service} date={date} className="w-full max-w-sm text-left text-store-ink" />
+                  )}
                 </div>
               ) : (
                 groupSlots(slots, t).map((group) => (
