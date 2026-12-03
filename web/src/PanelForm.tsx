@@ -109,7 +109,7 @@ export function FormSection({ title, text, children, className, aside }: {
   aside?: ReactNode;
 }) {
   return (
-    <section className={cn("grid gap-5 rounded-2xl border bg-card p-4 sm:p-6", className)}>
+    <section className={cn("grid min-w-0 grid-cols-1 gap-5 rounded-2xl border bg-card p-4 sm:p-6", className)}>
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
           <h3 className="font-display text-lg font-semibold tracking-tight">{title}</h3>
@@ -255,7 +255,7 @@ export function SaveBar({ dirty, pending, onDiscard, submit, message }: {
   const { t } = useI18n();
   return (
     <div className={cn(
-      "sticky bottom-20 z-20 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-ink-dark px-3.5 py-2.5 text-white shadow-2xl transition-all duration-300 sm:gap-3 sm:px-4 sm:py-3 lg:bottom-4",
+      "sticky bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-ink-dark px-3.5 py-2.5 text-white shadow-2xl transition-all duration-300 sm:gap-3 sm:px-4 sm:py-3",
       dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
     )} aria-hidden={!dirty}>
       <p className="flex min-w-0 items-center gap-2 text-xs font-medium sm:text-sm">

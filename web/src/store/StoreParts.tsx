@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, CalendarX2, Check, ChevronDown, Clock, CreditCard, Globe, HelpCircle, ImageIcon, MapPin, Plus, RotateCcw, Store, Truck } from "lucide-react";
+import { CalendarCheck, CalendarX2, Check, ChevronDown, Clock, CreditCard, HelpCircle, ImageIcon, MapPin, Plus, RotateCcw, Store, Truck } from "lucide-react";
 import { hasSurcharges, isProductAvailable, paymentMethodLabel, price, productImage, type Product, type Shop, type ShopStyle } from "../catalog";
 import { useI18n, type Locale } from "../i18n";
 import { buttonRadiusClass, cardAspectClass, cardRadiusClass, getTheme, isDarkColor, storeFontStylesheetUrl, themeStyle } from "../themes";
@@ -83,7 +83,7 @@ export function WhatsAppIcon(props: { className?: string }) {
 
 export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<Shop, "instagram" | "tiktok" | "facebook" | "website" | "address" | "mapUrl" | "whatsapp">; className?: string; onWhatsAppClick?: () => void }) {
   const chip = "inline-flex h-9 items-center gap-2 rounded-full border border-store-rule bg-store-surface/60 px-3.5 text-sm font-medium transition hover:border-store-ink";
-  if (!shop.instagram && !shop.tiktok && !shop.facebook && !shop.website && !shop.address && !shop.mapUrl && !shop.whatsapp) return null;
+  if (!shop.instagram && !shop.tiktok && !shop.facebook && !shop.address && !shop.mapUrl && !shop.whatsapp) return null;
   return (
     <nav aria-label="Links" className={cn("flex flex-wrap gap-2", className)}>
       {shop.whatsapp && (
@@ -104,11 +104,6 @@ export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<S
       {shop.facebook && (
         <a className={chip} href={"https://facebook.com/" + encodeURIComponent(shop.facebook)} target="_blank" rel="noreferrer">
           Facebook
-        </a>
-      )}
-      {shop.website && (
-        <a className={chip} href={shop.website} target="_blank" rel="noreferrer">
-          <Globe className="size-4" /> {shop.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "")}
         </a>
       )}
       {(shop.address || shop.mapUrl) && (

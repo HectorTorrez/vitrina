@@ -46,7 +46,6 @@ export function shopLocalBusinessSchema(shop: Shop, url: string, description: st
     socialUrl(shop.instagram, "https://instagram.com/"),
     socialUrl(shop.tiktok, "https://tiktok.com/@"),
     socialUrl(shop.facebook, "https://facebook.com/"),
-    socialUrl(shop.website),
   ].filter((v): v is string => Boolean(v));
 
   const openingHoursSpecification = shop.hours.flatMap((day, idx) => {

@@ -210,7 +210,7 @@ function Panel() {
   );
 
   return (
-    <div className={cn("min-h-svh bg-background", section !== "alta" && (collapsed ? "lg:pl-18" : "lg:pl-64"))}>
+    <div className={cn("min-h-svh overflow-x-clip bg-background", section !== "alta" && (collapsed ? "lg:pl-18" : "lg:pl-64"))}>
       {section === "alta" ? (
         <header className="bg-ink-dark text-white">
           <div className="mx-auto flex h-14 w-[min(100%-32px,1120px)] items-center gap-4">
@@ -252,21 +252,21 @@ function Panel() {
         </>
       )}
 
-      <main className="mx-auto w-[min(100%-32px,1120px)] pt-6 pb-28 sm:pt-10 lg:pb-24">
+      <main className="mx-auto w-[min(100%-32px,1120px)] pt-6 pb-24 sm:pt-10">
         <Suspense fallback={<PanelSectionSkeleton />}>
           {section === "inicio" && shop && <Overview shop={shop} go={go} />}
           {section === "catalogo" && shop && canCatalog && <PanelCatalog key={shop.slug} shop={shop} />}
           {section === "pedidos" && shop && <PanelOrders key={shop.slug} shop={shop} />}
           {section === "agenda" && shop && <PanelAgenda key={shop.slug} shop={shop} />}
           {section === "tienda" && shop && canOwner && (
-            <div className="grid gap-6">
+            <div className="grid min-w-0 grid-cols-1 gap-6">
               <SectionHead label={t("profile.sectionLabel")} title={t("profile.sectionTitle")} text={t("profile.sectionText")} />
               <ProfileEditor key={shop.slug} shop={shop} />
             </div>
           )}
           {section === "equipo" && shop && canOwner && <PanelTeam key={shop.slug} shop={shop} currentEmail={panel.email} />}
           {section === "alta" && (
-            <div className="grid gap-6">
+            <div className="grid min-w-0 grid-cols-1 gap-6">
               <SectionHead
                 label={panel.operator ? "Operador" : "Empezá"}
                 title={panel.operator ? "Dar de alta una tienda" : "Abrí tu tienda"}
@@ -278,44 +278,7 @@ function Panel() {
         </Suspense>
       </main>
 
-      {section !== "alta" && shop && (
-        <nav
-          aria-label="Mobile navigation"
-          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-dark/95 text-white backdrop-blur-md lg:hidden"
-        >
-          <div className="mx-auto flex h-15 max-w-lg items-stretch justify-around px-1">
-            {localizedNav
-              .filter((item) => item.value !== "equipo")
-              .map(({ value, label, icon: Icon }) => {
-                const active = section === value;
-                const badge = value === "pedidos" ? newOrders : value === "agenda" ? upcoming : 0;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => go(value)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition active:scale-95",
-                      active ? "text-brand" : "text-neutral-400 hover:text-white",
-                    )}
-                  >
-                    <span className="relative">
-                      <Icon className="size-5" />
-                      {badge > 0 && (
-                        <span className="absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 font-mono text-[10px] leading-4 font-bold text-ink-dark">
-                          {badge > 99 ? "99+" : badge}
-                        </span>
-                      )}
-                    </span>
-                    <span className="max-w-full truncate">{label}</span>
-                  </button>
-                );
-              })}
-          </div>
-        </nav>
-      )}
-      <Toaster position="bottom-center" offset={{ bottom: "5rem" }} richColors />
+      <Toaster position="bottom-center" richColors />
     </div>
   );
 }

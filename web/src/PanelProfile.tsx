@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Copy, Eye, FileText, Loader2, MessageCircle, Palette, Plus, Sparkles, Store, Truck, X,
   type LucideIcon,
@@ -361,11 +361,11 @@ function ThemePicker({ value, onChange }: { value: string; onChange: (value: str
           <button
             key={theme.value} type="button" role="radio" aria-checked={active} onClick={() => onChange(theme.value)}
             className={cn(
-              "group relative grid gap-2 rounded-xl border-2 p-2 text-left transition",
+              "group relative grid min-w-0 grid-cols-1 gap-2 rounded-xl border-2 p-2 text-left transition",
               active ? "border-primary" : "border-transparent bg-muted/60 hover:border-border",
             )}
           >
-            <span className="relative grid h-20 gap-1.5 overflow-hidden rounded-lg p-2.5" style={{ background: theme.colors.bg, color: theme.colors.ink }}>
+            <span className="relative grid h-20 min-w-0 grid-cols-1 gap-1.5 overflow-hidden rounded-lg p-2.5" style={{ background: theme.colors.bg, color: theme.colors.ink }}>
               <span className="flex items-center gap-1.5">
                 <span className="size-4 rounded-full" style={{ background: theme.colors.accent }} />
                 <span className={cn("text-sm leading-none font-medium", theme.display === "serif" ? "font-serif" : "font-display")}>Aa</span>
@@ -379,8 +379,8 @@ function ThemePicker({ value, onChange }: { value: string; onChange: (value: str
                 </span>
               )}
             </span>
-            <span className="px-0.5">
-              <span className="block text-sm font-semibold">{theme.label}</span>
+            <span className="min-w-0 px-0.5">
+              <span className="block truncate text-sm font-semibold">{theme.label}</span>
               <span className="block truncate text-xs text-muted-foreground">{theme.description}</span>
             </span>
           </button>
@@ -396,6 +396,27 @@ const shopImages = [
 ] as const;
 
 const accentPresets = ["#194e47", "#b4532a", "#db2763", "#714497", "#245fa3", "#0f766e", "#f2a90c", "#111111"];
+
+/** Lets a vertical mouse wheel scroll a horizontally overflowing strip (its scrollbar is hidden). */
+function useHorizontalWheelScroll() {
+  const cleanup = useRef<(() => void) | null>(null);
+  return useCallback((el: HTMLDivElement | null) => {
+    cleanup.current?.();
+    cleanup.current = null;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const atEdge = (e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max - 1);
+      if (atEdge) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    cleanup.current = () => el.removeEventListener("wheel", onWheel);
+  }, []);
+}
 
 function DisclosureGroup({
   title,
@@ -450,7 +471,7 @@ function DisclosureGroup({
 
 function AppearanceGroup({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       <div className="grid gap-0.5">
         <h4 className="text-sm font-semibold">{title}</h4>
         {text && <p className="text-xs text-muted-foreground">{text}</p>}
@@ -559,7 +580,7 @@ function AppearanceFields({ draft, set, setUploading }: {
   ].filter(Boolean).join(" · ") || (en ? "Announcement bar & footer branding" : "Barra de anuncio y marca del pie");
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <AppearanceGroup title={t("profile.theme")} text={t("profile.themeDesc")}>
         <ThemePicker value={draft.theme} onChange={(theme) => set({ theme })} />
       </AppearanceGroup>
@@ -569,12 +590,12 @@ function AppearanceFields({ draft, set, setUploading }: {
       </AppearanceGroup>
 
       <AppearanceGroup title={t("profile.images")} text={t("profile.imagesDesc")}>
-        <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           {shopImages.map(({ key, variant, label, hint }) => (
-            <div key={key} className="grid content-start gap-2">
+            <div key={key} className="grid min-w-0 content-start gap-2">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm font-medium">{variant === "logo" ? t("profile.logo") : t("profile.background")}</span>
-                <span className="truncate text-xs text-muted-foreground">{variant === "logo" ? t("profile.logoHint") : t("profile.backgroundHint")}</span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{variant === "logo" ? t("profile.logoHint") : t("profile.backgroundHint")}</span>
               </div>
               <PanelImageUpload
                 label={label} value={draft[key]} variant={variant}
@@ -625,7 +646,7 @@ function AppearanceFields({ draft, set, setUploading }: {
                       active ? "border-primary bg-primary/5 font-semibold" : "border-border bg-card hover:border-foreground/30",
                     )}
                   >
-                    <span className="truncate" style={choice.family ? { fontFamily: choice.family } : undefined}>
+                    <span className="min-w-0 truncate" style={choice.family ? { fontFamily: choice.family } : undefined}>
                       {choice.value === "" ? (en ? "Theme default" : "Del tema") : choice.label}
                     </span>
                     {active && <Check className="size-3.5 shrink-0 text-primary" strokeWidth={3} />}
@@ -819,11 +840,8 @@ function ContactFields({ draft, set, errors }: { draft: ProfileDraft; set: SetDr
         <Field label="TikTok" optional error={errors.tiktok}>
           <AffixInput prefix="@" value={draft.tiktok} onChange={(e) => set({ tiktok: e.target.value })} onBlur={() => set({ tiktok: cleanHandle(draft.tiktok) })} placeholder="tunegocio" maxLength={80} autoCapitalize="none" spellCheck={false} />
         </Field>
-        <Field label="Facebook" optional>
+        <Field label="Facebook" optional className="sm:col-span-2">
           <AffixInput prefix="fb.com/" value={draft.facebook} onChange={(e) => set({ facebook: e.target.value })} placeholder="tunegocio" maxLength={64} autoCapitalize="none" spellCheck={false} />
-        </Field>
-        <Field label={locale === "en" ? "Website" : "Sitio web"} optional>
-          <Input type="url" value={draft.website} onChange={(e) => set({ website: e.target.value })} placeholder="https://tunegocio.com" maxLength={512} className="h-10" />
         </Field>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -1044,7 +1062,7 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
   };
   const firstOpen = draft.days.findIndex((day) => day.open);
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl bg-muted/60 p-4">
         <span className="grid gap-0.5">
           <span className="font-medium">{t("profile.acceptBooking")}</span>
@@ -1053,7 +1071,7 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
         <Switch checked={draft.booking} onCheckedChange={(booking) => set({ booking })} />
       </label>
       {draft.booking && (
-        <div className="grid gap-1">
+        <div className="grid min-w-0 grid-cols-1 gap-1">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {en ? "Add split shifts (e.g. lunch breaks) using the + button." : "Podés agregar horarios partidos (ej. pausa de almuerzo) con el botón +."}
@@ -1070,18 +1088,18 @@ function HoursEditor({ draft, set, errors, services = [] }: { draft: ProfileDraf
             )}
           </div>
           {draft.days.map((day, index) => (
-            <div key={index} className={cn("grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 sm:grid-cols-[140px_1fr]", day.open ? "bg-muted/35 sm:bg-card" : "bg-transparent")}>
+            <div key={index} className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 sm:grid-cols-[140px_minmax(0,1fr)]", day.open ? "bg-muted/35 sm:bg-card" : "bg-transparent")}>
               <label className="flex cursor-pointer items-center gap-3 pt-1">
                 <Switch checked={day.open} onCheckedChange={(open) => setDay(index, { open })} aria-label={weekdays[index]} />
                 <span className={cn("text-sm font-medium", !day.open && "text-muted-foreground")}>{weekdays[index]}</span>
               </label>
               {day.open ? (
-                <div className="col-span-2 grid gap-2 sm:col-span-1">
+                <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1">
                   {day.blocks.map((block, bIdx) => (
-                    <div key={bIdx} className="flex items-center gap-1.5 sm:gap-2">
-                      <Input type="time" step={900} value={block.open} onChange={(e) => setBlock(index, bIdx, { open: e.target.value })} aria-label={weekdays[index]} className="h-9 min-w-0 flex-1 bg-card sm:w-32 sm:flex-none" aria-invalid={errors.days?.[index] ? true : undefined} />
+                    <div key={bIdx} className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                      <Input type="time" step={900} value={block.open} onChange={(e) => setBlock(index, bIdx, { open: e.target.value })} aria-label={weekdays[index]} className="h-9 w-0 min-w-0 flex-1 bg-card px-2 sm:w-32 sm:flex-none sm:px-3 [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit]:p-0" aria-invalid={errors.days?.[index] ? true : undefined} />
                       <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">{t("profile.to")}</span>
-                      <Input type="time" step={900} value={block.close} onChange={(e) => setBlock(index, bIdx, { close: e.target.value })} aria-label={weekdays[index]} className="h-9 min-w-0 flex-1 bg-card sm:w-32 sm:flex-none" aria-invalid={errors.days?.[index] ? true : undefined} />
+                      <Input type="time" step={900} value={block.close} onChange={(e) => setBlock(index, bIdx, { close: e.target.value })} aria-label={weekdays[index]} className="h-9 w-0 min-w-0 flex-1 bg-card px-2 sm:w-32 sm:flex-none sm:px-3 [&::-webkit-date-and-time-value]:text-left [&::-webkit-datetime-edit]:p-0" aria-invalid={errors.days?.[index] ? true : undefined} />
                       {bIdx === day.blocks.length - 1 && day.blocks.length < 4 && (
                         <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full" title={en ? "Add shift" : "Agregar turno"} onClick={() => addBlock(index)}>
                           <Plus className="size-3.5" />
@@ -1521,6 +1539,7 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
   const initial = useMemo(() => toDraft(shop), [shop]);
   const [draft, setDraft] = useState(initial);
   const [activeTab, setActiveTab] = useState<ProfileTab>("identidad");
+  const tabsScrollRef = useHorizontalWheelScroll();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -1572,13 +1591,14 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
   }
 
   return (
-    <form onSubmit={save} noValidate className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
-      <fieldset disabled={pending || uploading} className="grid min-w-0 gap-4 sm:gap-5">
-        <div className="sticky top-14 z-30 -mx-4 flex items-center gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+    <form onSubmit={save} noValidate className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+      <fieldset disabled={pending || uploading} className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5">
+        <div className="sticky top-14 z-30 -mx-4 flex min-w-0 items-center gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <div
             role="tablist"
             aria-label={t("profile.sectionTitle")}
-            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto lg:flex-wrap"
+            ref={tabsScrollRef}
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain lg:flex-wrap"
           >
             {tabs.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
@@ -1589,7 +1609,10 @@ export function ProfileEditor({ shop }: { shop: PanelShop }) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(id)}
+                  onClick={(e) => {
+                    setActiveTab(id);
+                    e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+                  }}
                   className={cn(
                     "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium whitespace-nowrap transition sm:text-sm",
                     active
@@ -1725,8 +1748,8 @@ export function CreateShopWizard({ operator }: { operator: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <fieldset disabled={pending || uploading} className="grid min-w-0 gap-5">
+    <form onSubmit={submit} noValidate className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <fieldset disabled={pending || uploading} className="grid min-w-0 grid-cols-1 gap-5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <Stepper
