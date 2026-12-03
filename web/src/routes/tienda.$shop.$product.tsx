@@ -3,7 +3,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Share2, ShoppingBag } from "lucide-react";
 import { trackEvent } from "../analytics";
-import { acceptsBookings, isProductAvailable, shopQuery, price, productImage, productImages, totalPrice, type Product } from "../catalog";
+import { acceptsBookings, isProductAvailable, shopQuery, price, productImage, productImages, totalPrice, type Product, type ShopStyle } from "../catalog";
 import { useI18n } from "../i18n";
 import { useShopRealtime } from "../realtime";
 import { htmlLang, pageHead, resolveShopLocale, shopLocalBusinessSchema } from "../seo";
@@ -11,7 +11,7 @@ import { PublicBooking } from "../PublicBooking";
 import { useCart } from "../store/CartContext";
 import { StoreLayout } from "../store/StoreLayout";
 import { badgeLabel, lowStockLabel, ProductCard, ProductImage, WhatsAppIcon } from "../store/StoreParts";
-import { storeFontStylesheetUrl } from "../themes";
+import { buttonRadiusClass, cardRadiusClass, storeFontStylesheetUrl } from "../themes";
 import { cn } from "@/lib/utils";
 import { useCopied } from "@/lib/useCopied";
 
@@ -122,9 +122,9 @@ function Details() {
       </div>
       <div className={cn("grid gap-6 @3xl:gap-12", "@3xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]")}>
         <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
-          <ProductGallery key={p.slug} product={p} />
+          <ProductGallery key={p.slug} product={p} style={data.style} />
         </div>
-        <Order key={p.slug} shopSlug={params.shop} product={p} phone={data.whatsapp} currency={data.currency}
+        <Order key={p.slug} shopSlug={params.shop} product={p} phone={data.whatsapp} currency={data.currency} style={data.style}
           booking={bookable ? (
             <PublicBooking
               shop={params.shop}
@@ -157,14 +157,15 @@ function Details() {
   );
 }
 
-function ProductGallery({ product }: { product: Product }) {
+function ProductGallery({ product, style }: { product: Product; style?: ShopStyle }) {
   const images = productImages(product);
+  const radius = cardRadiusClass(style?.radius);
   const [current, setCurrent] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   if (images.length < 2) {
     return (
-      <div className="aspect-[4/5] overflow-hidden rounded-3xl bg-store-soft @3xl:aspect-square">
+      <div className={cn("aspect-[4/5] overflow-hidden bg-store-soft @3xl:aspect-square", radius)}>
         <ProductImage product={product} priority />
       </div>
     );
@@ -191,7 +192,7 @@ function ProductGallery({ product }: { product: Product }) {
         if (e.key === "ArrowLeft") scrollTo(current - 1);
         if (e.key === "ArrowRight") scrollTo(current + 1);
       }}>
-      <div className="relative overflow-hidden rounded-3xl bg-store-soft">
+      <div className={cn("relative overflow-hidden bg-store-soft", radius)}>
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
@@ -259,7 +260,8 @@ function ShareButton({ url, title }: { url: string; title: string }) {
   );
 }
 
-function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: string; product: Product; phone: string; currency?: string; booking: ReactNode }) {
+function Order({ shopSlug, product, phone, currency, style, booking }: { shopSlug: string; product: Product; phone: string; currency?: string; style?: ShopStyle; booking: ReactNode }) {
+  const btnRadius = buttonRadiusClass(style?.radius);
   const { locale, t } = useI18n();
   const cart = useCart();
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -300,8 +302,8 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
           <p className="font-mono text-2xl font-medium" aria-live="polite">
             {avail ? price(total, locale, currency) : soldOut ? (locale === "en" ? "Sold out" : "Agotado") : t("store.unavailable")}
           </p>
-          {avail && product.compareAtCents && product.compareAtCents > product.priceCents && (
-            <span className="font-mono text-base text-store-muted line-through">{price(product.compareAtCents, locale, currency)}</span>
+          {avail && (product.compareAtCents ?? 0) > product.priceCents && (
+            <span className="font-mono text-base text-store-muted line-through">{price(product.compareAtCents ?? 0, locale, currency)}</span>
           )}
           {service && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-store-soft px-3 py-1 text-sm font-medium">
@@ -328,7 +330,8 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
               const extra = o.prices?.[i] ?? 0;
               return (
                 <label key={v} className={cn(
-                  "relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition",
+                  "relative inline-flex min-h-11 cursor-pointer items-center gap-2 border px-4 py-2 text-sm font-medium transition",
+                  btnRadius,
                   "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-store-ink",
                   checked ? "border-store-ink bg-store-ink text-store-bg" : "border-store-rule bg-store-surface hover:border-store-ink",
                 )}>
@@ -350,7 +353,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             <button
               type="button"
               onClick={() => cart.addProduct(product, choices)}
-              className="flex h-13 items-center justify-center gap-2 rounded-full bg-store-accent px-6 font-semibold text-store-accent-ink transition active:scale-[0.98] hover:opacity-90"
+              className={cn("flex h-13 items-center justify-center gap-2 bg-store-accent px-6 font-semibold text-store-accent-ink transition active:scale-[0.98] hover:opacity-90", btnRadius)}
             >
               <ShoppingBag className="size-5" />
               {locale === "en" ? "Add to bag" : "Agregar al pedido"} · {price(total, locale, currency)}
@@ -360,7 +363,8 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             <a
               onClick={() => trackEvent(shopSlug, "whatsapp_click", product.slug)}
               className={cn(
-                "flex h-13 items-center justify-center gap-2 rounded-full px-6 font-semibold transition active:scale-[0.98]",
+                "flex h-13 items-center justify-center gap-2 px-6 font-semibold transition active:scale-[0.98]",
+                btnRadius,
                 booking || (!service && cart) ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90",
               )}
               href={"https://wa.me/" + phone + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"
@@ -372,11 +376,11 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
             </a>
           ) : booking ? null : (
             <div className="grid gap-3">
-              <button type="button" onClick={() => setShowMessage(true)} className={cn("h-13 rounded-full px-6 font-semibold transition active:scale-[0.98]", !service && cart ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90")}>
+              <button type="button" onClick={() => setShowMessage(true)} className={cn("h-13 px-6 font-semibold transition active:scale-[0.98]", btnRadius, !service && cart ? "border border-store-rule hover:border-store-ink" : "bg-store-accent text-store-accent-ink hover:opacity-90")}>
                 {service ? t("store.prepareInquiry") : t("store.prepareOrder")}
               </button>
               {showMessage && (
-                <div role="status" className="grid gap-2 rounded-2xl border border-store-rule bg-store-surface p-4 text-sm">
+                <div role="status" className={cn("grid gap-2 border border-store-rule bg-store-surface p-4 text-sm", cardRadiusClass(style?.radius))}>
                   <p className="font-semibold">{t("store.sampleMsg")}</p>
                   <pre className="font-sans whitespace-pre-wrap text-store-muted">{message}</pre>
                 </div>
@@ -394,7 +398,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
                 <button
                   type="button"
                   onClick={() => cart.addProduct(product, choices)}
-                  className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90"
+                  className={cn("flex h-12 min-w-0 flex-1 items-center justify-center gap-2 bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90", btnRadius)}
                 >
                   <ShoppingBag className="size-4 shrink-0" />
                   <span className="truncate">{locale === "en" ? "Add to bag" : "Agregar al pedido"}</span>
@@ -405,7 +409,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
                   href={"https://wa.me/" + phone + "?text=" + encodeURIComponent(message)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90"
+                  className={cn("flex h-12 min-w-0 flex-1 items-center justify-center gap-2 bg-store-accent px-5 text-sm font-semibold text-store-accent-ink shadow-sm transition active:scale-[0.98] hover:opacity-90", btnRadius)}
                 >
                   <WhatsAppIcon className="size-4 shrink-0" />
                   <span className="truncate">{t("store.orderWa")}</span>
@@ -415,7 +419,7 @@ function Order({ shopSlug, product, phone, currency, booking }: { shopSlug: stri
           )}
         </div>
       ) : (
-        <p className="rounded-2xl border border-store-rule bg-store-surface p-4 text-store-muted">
+        <p className={cn("border border-store-rule bg-store-surface p-4 text-store-muted", cardRadiusClass(style?.radius))}>
           {soldOut
             ? (locale === "en" ? "This item is currently sold out." : "Este producto está agotado por el momento.")
             : t("store.optionUnavailable")}

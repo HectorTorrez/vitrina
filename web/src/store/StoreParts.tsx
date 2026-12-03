@@ -83,7 +83,7 @@ export function WhatsAppIcon(props: { className?: string }) {
 
 export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<Shop, "instagram" | "tiktok" | "facebook" | "website" | "address" | "mapUrl" | "whatsapp">; className?: string; onWhatsAppClick?: () => void }) {
   const chip = "inline-flex h-9 items-center gap-2 rounded-full border border-store-rule bg-store-surface/60 px-3.5 text-sm font-medium transition hover:border-store-ink";
-  if (!shop.instagram && !shop.tiktok && !shop.facebook && !shop.address && !shop.mapUrl && !shop.whatsapp) return null;
+  if (!shop.instagram && !shop.tiktok && !shop.facebook && !shop.mapUrl && !shop.whatsapp) return null;
   return (
     <nav aria-label="Links" className={cn("flex flex-wrap gap-2", className)}>
       {shop.whatsapp && (
@@ -106,16 +106,11 @@ export function SocialLinks({ shop, className, onWhatsAppClick }: { shop: Pick<S
           Facebook
         </a>
       )}
-      {(shop.address || shop.mapUrl) && (
-        shop.mapUrl ? (
-          <a className={chip} href={shop.mapUrl} target="_blank" rel="noreferrer">
-            <MapPin className="size-4 shrink-0" /> <span className="max-w-[240px] truncate">{shop.address || "Maps"}</span>
-          </a>
-        ) : (
-          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-store-rule bg-store-surface/60 px-3.5 text-sm text-store-muted">
-            <MapPin className="size-4 shrink-0" /> <span className="max-w-[260px] truncate">{shop.address}</span>
-          </span>
-        )
+      {/* An address without a map link is plain info, shown with the shop facts in ShopHero. */}
+      {shop.mapUrl && (
+        <a className={chip} href={shop.mapUrl} target="_blank" rel="noreferrer">
+          <MapPin className="size-4 shrink-0" /> <span className="max-w-[240px] truncate">{shop.address || "Maps"}</span>
+        </a>
       )}
     </nav>
   );
@@ -129,7 +124,6 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
   const compact = layout === "compact";
   const delivery = shop.delivery;
   const paymentMethods = shop.paymentMethods ?? [];
-  const hasCommerceInfo = Boolean(delivery?.pickupEnabled || delivery?.deliveryEnabled || paymentMethods.length > 0);
   const deliveryLabel = delivery?.deliveryEnabled
     ? delivery.deliveryFeeMode === "free"
       ? (en ? "Free delivery" : "Envío gratis")
@@ -137,6 +131,18 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
         ? `${en ? "Delivery" : "Envío"} · ${price(delivery.deliveryFeeCents, locale, shop.currency)}`
         : (en ? "Home delivery" : "Envío a domicilio")
     : "";
+  // Plain facts about the shop (not clickable), kept apart from the link chips so they don't read as buttons.
+  const facts = [
+    bookable && { key: "bookings", icon: CalendarCheck, label: t("store.onlineBookings") },
+    !shop.mapUrl && shop.address?.trim() && { key: "address", icon: MapPin, label: shop.address.trim() },
+    delivery?.pickupEnabled && { key: "pickup", icon: Store, label: en ? "Store pickup" : "Retiro en local" },
+    delivery?.deliveryEnabled && { key: "delivery", icon: Truck, label: deliveryLabel },
+    paymentMethods.length > 0 && {
+      key: "payment",
+      icon: CreditCard,
+      label: (en ? "Payment: " : "Pago: ") + paymentMethods.map((m) => paymentMethodLabel(m, locale)).join(", "),
+    },
+  ].filter((fact): fact is { key: string; icon: typeof Store; label: string } => Boolean(fact));
 
   return (
     <section className={cn(
@@ -156,33 +162,16 @@ export function ShopHero({ shop, bookable, onWhatsAppClick }: { shop: Pick<Shop,
           {shop.description && <p className={cn("max-w-2xl text-store-muted", compact ? "text-base" : "text-lg @3xl:text-xl")}>{shop.description}</p>}
         </div>
       </div>
-      <div className={cn("flex flex-wrap items-center gap-2", centered && "justify-center")}>
-        {bookable && (
-          <span className="inline-flex h-9 items-center gap-2 rounded-full bg-store-soft px-3.5 text-sm font-medium">
-            <CalendarCheck className="size-4" /> {t("store.onlineBookings")}
-          </span>
-        )}
-        <SocialLinks shop={shop} onWhatsAppClick={onWhatsAppClick} />
-      </div>
-      {hasCommerceInfo && (
-        <div className={cn("flex flex-wrap items-center gap-2 text-xs text-store-muted", centered && "justify-center")}>
-          {delivery?.pickupEnabled && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-store-soft/80 px-3 py-1.5 font-medium text-store-ink">
-              <Store className="size-3.5 shrink-0" /> {en ? "Store pickup" : "Retiro en local"}
-            </span>
-          )}
-          {delivery?.deliveryEnabled && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-store-soft/80 px-3 py-1.5 font-medium text-store-ink">
-              <Truck className="size-3.5 shrink-0" /> {deliveryLabel}
-            </span>
-          )}
-          {paymentMethods.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-store-rule bg-store-surface/60 px-3 py-1.5 text-store-muted">
-              <CreditCard className="size-3.5 shrink-0" />
-              {paymentMethods.map((m) => paymentMethodLabel(m, locale)).join(" · ")}
-            </span>
-          )}
-        </div>
+      <SocialLinks shop={shop} onWhatsAppClick={onWhatsAppClick} className={cn(centered && "justify-center")} />
+      {facts.length > 0 && (
+        <ul className={cn("flex flex-wrap items-center gap-x-5 gap-y-2 text-sm", centered && "justify-center")}>
+          {facts.map(({ key, icon: Icon, label }) => (
+            <li key={key} className="inline-flex items-center gap-1.5">
+              <Icon className="size-4 shrink-0 text-store-muted" aria-hidden="true" />
+              {label}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

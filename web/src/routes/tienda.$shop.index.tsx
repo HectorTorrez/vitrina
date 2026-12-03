@@ -11,7 +11,8 @@ import { foldAccents } from "../slug";
 import { useCart } from "../store/CartContext";
 import { StoreLayout } from "../store/StoreLayout";
 import { ProductCard, ShopHero, StorePoliciesAndFaqs } from "../store/StoreParts";
-import { storeFontStylesheetUrl } from "../themes";
+import { storeFontStylesheetUrl, themeStyle } from "../themes";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/tienda/$shop/")({
@@ -76,6 +77,8 @@ export const Route = createFileRoute("/tienda/$shop/")({
 
 type Filter = "all" | Product["kind"];
 type SortMode = "default" | "price-asc" | "price-desc";
+
+const sortItemClass = "cursor-pointer rounded-xl py-2 pl-3 focus:bg-store-soft focus:text-store-ink [&_svg:not([class*='text-'])]:text-store-ink";
 
 const normalize = (text: string) => foldAccents(text).toLowerCase();
 
@@ -186,14 +189,50 @@ function Catalog() {
   const showFilters = counts.product > 0 && counts.service > 0;
   const showSort = counts.all > 1;
   const showSearch = counts.all > 4;
+  // The sticky toolbar only earns its space when there is more than a sort control to show.
+  const showToolbar = showFilters || showSearch;
+  const sortControl = (
+    <Select value={sort} onValueChange={(value) => setSort(value as SortMode)}>
+      <SelectTrigger
+        aria-label={en ? "Sort by" : "Ordenar por"}
+        className="h-10 shrink-0 cursor-pointer gap-1.5 rounded-full border-store-rule bg-store-surface pr-3 pl-3.5 text-sm font-medium text-store-ink shadow-none hover:border-store-ink focus-visible:border-store-ink focus-visible:ring-store-ink/15 data-[state=open]:border-store-ink @xl:h-9 dark:bg-store-surface dark:hover:bg-store-surface [&_svg:not([class*='text-'])]:text-store-muted"
+      >
+        <ArrowUpDown className="size-3.5" />
+        <SelectValue />
+      </SelectTrigger>
+      {/* Portaled outside StoreFrame, so re-apply the store theme variables here. */}
+      <SelectContent
+        position="popper"
+        align="end"
+        style={themeStyle(data.theme, data.accentColor, data.style)}
+        className="min-w-44 rounded-2xl border-store-rule bg-store-surface p-1 text-store-ink shadow-lg"
+      >
+        <SelectItem value="default" className={sortItemClass}>{en ? "Featured" : "Destacados"}</SelectItem>
+        <SelectItem value="price-asc" className={sortItemClass}>{en ? "Price: low to high" : "Menor precio"}</SelectItem>
+        <SelectItem value="price-desc" className={sortItemClass}>{en ? "Price: high to low" : "Mayor precio"}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
 
   return (
     <StoreLayout shop={data} slug={shop}>
       <ShopHero shop={data} bookable={bookable} onWhatsAppClick={() => trackEvent(shop, "whatsapp_click")} />
 
-      <div className={cn("sticky top-16 z-20 -mx-4 flex flex-wrap items-center gap-2 border-y border-store-rule bg-store-bg/92 px-4 py-2.5 backdrop-blur-md @3xl:mx-0 @3xl:rounded-full @3xl:border @3xl:px-3 @3xl:py-2", !showSearch && !showSort && "@3xl:w-fit")}>
-        <h2 className="sr-only">{t("store.catalog")}</h2>
-        {showFilters ? (
+      <div className="mb-3 flex items-center justify-between gap-3 @3xl:mb-4">
+        <h2 className="font-store text-2xl font-medium tracking-[-0.02em] @3xl:text-3xl">{t("store.catalog")}</h2>
+        <div className="flex items-center gap-3">
+          {counts.all > 0 && (
+            <p className="text-sm text-store-muted tabular-nums">
+              {counts.all} {counts.all === 1 ? t("store.optionSingular") : t("store.optionPlural")}
+            </p>
+          )}
+          {showSort && !showToolbar && sortControl}
+        </div>
+      </div>
+
+      {showToolbar && (
+      <div className="sticky top-16 z-20 -mx-4 flex flex-wrap items-center gap-2 border-y border-store-rule bg-store-bg/92 px-4 py-2.5 backdrop-blur-md @3xl:mx-0 @3xl:rounded-full @3xl:border @3xl:px-3 @3xl:py-2">
+        {showFilters && (
           <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto" role="tablist" aria-label={t("store.catalog")}>
             {filters.map((option) => (
               <button
@@ -208,10 +247,6 @@ function Catalog() {
               </button>
             ))}
           </div>
-        ) : (
-          <p className="px-2 text-sm font-medium">
-            {counts.all} {counts.all === 1 ? t("store.optionSingular") : t("store.optionPlural")}
-          </p>
         )}
         <div className="ml-auto flex w-full items-center gap-2 @xl:w-auto @xl:flex-initial">
           {showSearch && (
@@ -228,23 +263,10 @@ function Catalog() {
               )}
             </label>
           )}
-          {showSort && (
-            <label className="relative inline-flex shrink-0 items-center">
-              <ArrowUpDown className="pointer-events-none absolute left-3 size-3.5 text-store-muted" />
-              <select
-                aria-label={en ? "Sort by" : "Ordenar por"}
-                value={sort}
-                onChange={(event) => setSort(event.target.value as SortMode)}
-                className="h-10 cursor-pointer appearance-none rounded-full border border-store-rule bg-store-surface pr-7 pl-8 text-sm font-medium text-store-ink outline-none transition hover:border-store-ink focus:border-store-ink @xl:h-9 @xl:text-xs"
-              >
-                <option value="default">{en ? "Featured" : "Destacados"}</option>
-                <option value="price-asc">{en ? "Price: low to high" : "Menor precio"}</option>
-                <option value="price-desc">{en ? "Price: high to low" : "Mayor precio"}</option>
-              </select>
-            </label>
-          )}
+          {showSort && showToolbar && sortControl}
         </div>
       </div>
+      )}
 
       {categories.length > 0 && (
         <div className="no-scrollbar -mx-4 mt-3.5 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 @2xl:mx-0 @2xl:flex-wrap @2xl:px-0" role="tablist" aria-label="Categories">
