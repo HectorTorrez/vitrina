@@ -10,7 +10,6 @@ import css from "../style.css?url";
 import { getInitialLocale, LocaleProvider, useI18n } from "../i18n";
 import { htmlLang, noIndex, siteName } from "../seo";
 
-/** Core fonts loaded globally; optional store display fonts load on demand per shop. */
 const fonts = [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" as const },
@@ -37,7 +36,9 @@ const buttonClass = "inline-flex h-11 items-center rounded-full bg-primary px-6 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
     beforeLoad: async () => ({ locale: await getInitialLocale() }),
-    head: () => ({
+    head: ({ matches }) => {
+      const inShop = matches.some((m) => m.routeId.startsWith("/tienda/$shop"));
+      return {
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
@@ -47,11 +48,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ],
       links: [
         { rel: "icon", type: "image/png", sizes: "192x192", href: "/favicon.png" },
-        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        ...(inShop ? [] : [
+          { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+          { rel: "manifest", href: "/manifest.webmanifest" },
+        ]),
         ...fonts,
         { rel: "stylesheet", href: css },
       ],
-    }),
+      };
+    },
     component: RootDocument,
     notFoundComponent: NotFound,
     errorComponent: ErrorView,

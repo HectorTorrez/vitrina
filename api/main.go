@@ -34,14 +34,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	emailDelivery = delivery
 	mux := http.NewServeMux()
 	catalogRoutes(mux, db)
 	authRoutes(mux, db, delivery)
 	panelRoutes(mux, db)
 	publicBookingRoutes(mux, db, delivery)
 	mediaRoutes(mux, db)
+	shareRoutes(mux, db)
 	analyticsRoutes(mux, db)
 	orderRoutes(mux, db)
+	publicOrderRoutes(mux, db)
+	bookingReviewRoutes(mux, db)
+	waitlistRoutes(mux, db)
 	realtimeRoutes(mux, db)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -65,6 +70,7 @@ func main() {
 	defer cancel()
 	if delivery != nil {
 		go startReminderWorker(stop, db, delivery)
+		go startWaitlistWorker(stop, db, delivery)
 	}
 	go func() {
 		<-stop.Done()

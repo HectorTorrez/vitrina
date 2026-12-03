@@ -6,12 +6,13 @@ import { trackEvent } from "../analytics";
 import { acceptsBookings, shopQuery, productImage, type Product, type Shop } from "../catalog";
 import { useI18n } from "../i18n";
 import { useShopRealtime } from "../realtime";
-import { htmlLang, pageHead, resolveShopLocale, shopLocalBusinessSchema } from "../seo";
+import { htmlLang, pageHead, resolveShopLocale, shareImage, shopAppHead, shopLocalBusinessSchema } from "../seo";
 import { foldAccents } from "../slug";
 import { useCart } from "../store/CartContext";
 import { StoreLayout } from "../store/StoreLayout";
 import { ProductCard, ShopHero, StorePoliciesAndFaqs } from "../store/StoreParts";
-import { storeFontStylesheetUrl, themeStyle } from "../themes";
+import { StoreReviews } from "../store/StoreReviews";
+import { getTheme, storeFontStylesheetUrl, themeStyle } from "../themes";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -22,8 +23,7 @@ export const Route = createFileRoute("/tienda/$shop/")({
     if (!loaderData) return {};
     const { name, origin, products } = loaderData;
     const shopLocale = resolveShopLocale(loaderData.locale);
-    const first = products.map(productImage).find(Boolean);
-    const image = first && new URL(first, origin).href;
+    const image = shareImage(products.map(productImage).find((src) => src && !src.endsWith(".svg")), origin, params.shop);
     const url = origin + "/tienda/" + params.shop;
     const description = loaderData.description.trim() || (
       shopLocale === "en"
@@ -70,7 +70,12 @@ export const Route = createFileRoute("/tienda/$shop/")({
         ],
       },
     });
-    return fontUrl ? { ...meta, links: [...meta.links, { rel: "stylesheet", href: fontUrl }] } : meta;
+    const app = shopAppHead(loaderData, getTheme(loaderData.theme).colors.bg);
+    return {
+      ...meta,
+      meta: [...meta.meta, ...app.meta],
+      links: [...meta.links, ...app.links, ...(fontUrl ? [{ rel: "stylesheet", href: fontUrl }] : [])],
+    };
   },
   component: Catalog,
 });
@@ -105,6 +110,7 @@ function CatalogGrid({ shop, data, products }: { shop: string; data: Shop; produ
           <ProductCard
             key={p.slug}
             product={p}
+            rating={data.reviews?.byProduct[p.slug]}
             style={data.style}
             currency={data.currency}
             link={{ shop, product: p.slug }}
@@ -189,7 +195,6 @@ function Catalog() {
   const showFilters = counts.product > 0 && counts.service > 0;
   const showSort = counts.all > 1;
   const showSearch = counts.all > 4;
-  // The sticky toolbar only earns its space when there is more than a sort control to show.
   const showToolbar = showFilters || showSearch;
   const sortControl = (
     <Select value={sort} onValueChange={(value) => setSort(value as SortMode)}>
@@ -200,7 +205,6 @@ function Catalog() {
         <ArrowUpDown className="size-3.5" />
         <SelectValue />
       </SelectTrigger>
-      {/* Portaled outside StoreFrame, so re-apply the store theme variables here. */}
       <SelectContent
         position="popper"
         align="end"
@@ -315,6 +319,7 @@ function Catalog() {
         </div>
       )}
 
+      <StoreReviews shop={data} />
       <StorePoliciesAndFaqs shop={data} />
     </StoreLayout>
   );

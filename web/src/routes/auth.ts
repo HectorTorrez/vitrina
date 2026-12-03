@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { apiFetch, readLimited, sameOrigin } from "../api";
+import { checkGuard } from "../botGuard";
 
 function authRequest(action: "link" | "signup" | "verify" | "logout", request: Request, payload?: object) {
   return apiFetch("/api/auth/" + action, {
@@ -25,6 +26,17 @@ export const Route = createFileRoute("/auth")({
         }
         const form = new URLSearchParams(new TextDecoder().decode(body));
         const action = form.get("action");
+        if (action === "signup" || action === "link") {
+          const check = checkGuard(request, action === "signup" ? "signup" : "login", {
+            hp: form.get("website") ?? "",
+            ms: Number(form.get("elapsed") ?? 0),
+          });
+          const page = action === "signup" ? "/registrarse" : "/ingresar";
+          if (check !== "ok") {
+            headers.set("Location", page + "?estado=" + (check === "bot" ? "enviado" : "limite"));
+            return new Response(null, { status: 303, headers });
+          }
+        }
         if (action === "signup") {
           return signup(form, request, headers);
         }
@@ -72,7 +84,6 @@ async function signup(form: URLSearchParams, request: Request, headers: Headers)
     : response?.status === 409 ? "ocupado"
     : response?.status === 400 ? "datos"
     : "servicio";
-  // Keep what the visitor typed (except the email) so they can fix it.
   const query = new URLSearchParams({ estado: status });
   if (status !== "enviado") {
     query.set("nombre", shopName);

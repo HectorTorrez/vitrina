@@ -45,7 +45,7 @@ func canPerformPanelAction(role, action string) bool {
 		switch action {
 		case "crear-item", "editar-item", "eliminar-item", "reordenar-items", "importar-items",
 			"agendar", "reprogramar", "cancelar",
-			"estado-pedido", "crear-cupon", "editar-cupon", "eliminar-cupon":
+			"estado-pedido", "crear-cupon", "editar-cupon", "eliminar-cupon", "visibilidad-resena":
 			return true
 		}
 		return false
@@ -68,6 +68,8 @@ type panelShop struct {
 	Orders    []panelOrder     `json:"orders"`
 	Coupons   []shopCoupon     `json:"coupons"`
 	Analytics shopAnalytics    `json:"analytics"`
+	Reviews   []shopReview     `json:"reviews"`
+	Waitlist  map[string]int   `json:"waitlist"`
 }
 
 type panelAccess struct {
@@ -91,6 +93,8 @@ type panelInput struct {
 	MemberEmail string
 	MemberRole  string
 	Profile     shop
+	ReviewID    uint
+	ReviewHide  bool `json:"reviewHidden"`
 }
 
 var (
@@ -134,6 +138,8 @@ func publishPanelChange(input panelInput) {
 		liveHub.publish(input.ShopSlug, "bookings")
 	case "estado-pedido", "crear-cupon", "editar-cupon", "eliminar-cupon":
 		liveHub.publish(input.ShopSlug, "orders")
+	case "visibilidad-resena":
+		liveHub.publish(input.ShopSlug, "shop")
 	case "crear-tienda", "invitar-miembro", "cambiar-rol-miembro", "eliminar-miembro":
 		liveHub.publish(input.ShopSlug, "shop")
 	}
@@ -191,6 +197,14 @@ func loadPanel(db *gorm.DB, account seller) (panelAccess, error) {
 		return result, err
 	}
 	analytics := loadPanelAnalytics(db, account.Email, shopsBySlug)
+	reviews, err := loadPanelReviews(db, slugs)
+	if err != nil {
+		return result, err
+	}
+	waitlist, err := loadWaitlistCounts(db, slugs)
+	if err != nil {
+		return result, err
+	}
 	for _, s := range shops {
 		shopBookings := bookings[s.Slug]
 		if shopBookings == nil {
@@ -220,6 +234,8 @@ func loadPanel(db *gorm.DB, account seller) (panelAccess, error) {
 			Orders:    shopOrders,
 			Coupons:   shopCoupons,
 			Analytics: stat,
+			Reviews:   orEmpty(reviews[s.Slug]),
+			Waitlist:  orEmptyMap(waitlist[s.Slug]),
 		})
 	}
 	return result, nil
@@ -231,7 +247,6 @@ func changePanel(db *gorm.DB, account seller, input panelInput) error {
 	}
 	if input.Action == "crear-tienda" {
 		if !account.Operator {
-			// Sellers without a shop (for example when their link was taken) can open their own.
 			var owned int64
 			if err := db.Model(&shopMembership{}).Where("seller_email = ?", account.Email).Count(&owned).Error; err != nil {
 				return err
@@ -279,6 +294,8 @@ func changePanel(db *gorm.DB, account seller, input panelInput) error {
 		return savePanelCoupon(db, input.ShopSlug, input.Coupon, input.Action == "crear-cupon")
 	case "eliminar-cupon":
 		return deletePanelCoupon(db, input.ShopSlug, input.Coupon.ID)
+	case "visibilidad-resena":
+		return setReviewHidden(db, input.ShopSlug, input.ReviewID, input.ReviewHide)
 	case "invitar-miembro":
 		return inviteShopMember(db, input.ShopSlug, input.MemberEmail, input.MemberRole)
 	case "cambiar-rol-miembro":
@@ -410,18 +427,17 @@ func createPanelShop(db *gorm.DB, input panelInput) error {
 	})
 }
 
-// Keep in sync with the themes in web/src/themes.ts.
 var themes = []string{"costa", "arena", "noche", "lienzo", "rosa", "sol", "cielo", "lavanda", "bosque"}
 
 var (
-	accentPattern       = regexp.MustCompile(`^#[0-9a-f]{6}$`)
-	validStyleFonts     = []string{"", "fraunces", "bricolage", "playfair", "dm-sans", "space-grotesk"}
-	validStyleRadii     = []string{"", "sharp", "soft", "pill"}
-	validStyleButtons   = []string{"", "solid", "outline", "soft"}
-	validStyleHeroes    = []string{"", "left", "center", "compact"}
-	validStyleCatalogs  = []string{"", "grid", "list"}
-	validStyleAspects   = []string{"", "4/5", "1/1", "4/3"}
-	validCurrencies     = []string{"USD", "EUR", "MXN", "GTQ", "HNL", "NIO", "CRC", "COP", "ARS", "PEN", "CLP", "GBP", "CAD"}
+	accentPattern      = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	validStyleFonts    = []string{"", "fraunces", "bricolage", "playfair", "dm-sans", "space-grotesk"}
+	validStyleRadii    = []string{"", "sharp", "soft", "pill"}
+	validStyleButtons  = []string{"", "solid", "outline", "soft"}
+	validStyleHeroes   = []string{"", "left", "center", "compact"}
+	validStyleCatalogs = []string{"", "grid", "list"}
+	validStyleAspects  = []string{"", "4/5", "1/1", "4/3"}
+	validCurrencies    = []string{"USD", "EUR", "MXN", "GTQ", "HNL", "NIO", "CRC", "COP", "ARS", "PEN", "CLP", "GBP", "CAD"}
 )
 
 func validatedStyle(input shopStyle) (shopStyle, error) {
@@ -726,4 +742,18 @@ func validatedFAQs(input []shopFAQ) ([]shopFAQ, error) {
 		return nil, validationError("Podés agregar hasta 15 preguntas frecuentes")
 	}
 	return out, nil
+}
+
+func orEmpty[T any](items []T) []T {
+	if items == nil {
+		return []T{}
+	}
+	return items
+}
+
+func orEmptyMap[K comparable, V any](m map[K]V) map[K]V {
+	if m == nil {
+		return map[K]V{}
+	}
+	return m
 }

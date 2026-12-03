@@ -72,7 +72,6 @@ export function StoryCardSheet({
         });
       }
     } catch {
-      // User cancelled share dialog
     }
   }
 

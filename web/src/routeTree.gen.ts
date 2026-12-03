@@ -24,9 +24,13 @@ import { Route as SubirRouteImport } from './routes/subir'
 import { Route as CitaTokenRouteImport } from './routes/cita.$token'
 import { Route as EventosPanelRouteImport } from './routes/eventos.panel'
 import { Route as MediaNameRouteImport } from './routes/media.$name'
+import { Route as PedidoTokenRouteImport } from './routes/pedido.$token'
 import { Route as EventosTiendaShopRouteImport } from './routes/eventos.tienda.$shop'
 import { Route as TiendaShopIndexRouteImport } from './routes/tienda.$shop.index'
 import { Route as TiendaShopProductRouteImport } from './routes/tienda.$shop.$product'
+import { Route as TiendaShopCompartirDotpngRouteImport } from './routes/tienda.$shop.compartir[.]png'
+import { Route as TiendaShopIconoDotpngRouteImport } from './routes/tienda.$shop.icono[.]png'
+import { Route as TiendaShopManifestDotwebmanifestRouteImport } from './routes/tienda.$shop.manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -103,6 +107,11 @@ const MediaNameRoute = MediaNameRouteImport.update({
   path: '/media/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PedidoTokenRoute = PedidoTokenRouteImport.update({
+  id: '/pedido/$token',
+  path: '/pedido/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventosTiendaShopRoute = EventosTiendaShopRouteImport.update({
   id: '/eventos/tienda/$shop',
   path: '/eventos/tienda/$shop',
@@ -118,6 +127,23 @@ const TiendaShopProductRoute = TiendaShopProductRouteImport.update({
   path: '/tienda/$shop/$product',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TiendaShopCompartirDotpngRoute =
+  TiendaShopCompartirDotpngRouteImport.update({
+    id: '/tienda/$shop/compartir.png',
+    path: '/tienda/$shop/compartir.png',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const TiendaShopIconoDotpngRoute = TiendaShopIconoDotpngRouteImport.update({
+  id: '/tienda/$shop/icono.png',
+  path: '/tienda/$shop/icono.png',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TiendaShopManifestDotwebmanifestRoute =
+  TiendaShopManifestDotwebmanifestRouteImport.update({
+    id: '/tienda/$shop/manifest.webmanifest',
+    path: '/tienda/$shop/manifest.webmanifest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -135,8 +161,12 @@ export interface FileRoutesByFullPath {
   '/cita/$token': typeof CitaTokenRoute
   '/eventos/panel': typeof EventosPanelRoute
   '/media/$name': typeof MediaNameRoute
+  '/pedido/$token': typeof PedidoTokenRoute
   '/eventos/tienda/$shop': typeof EventosTiendaShopRoute
   '/tienda/$shop/$product': typeof TiendaShopProductRoute
+  '/tienda/$shop/compartir.png': typeof TiendaShopCompartirDotpngRoute
+  '/tienda/$shop/icono.png': typeof TiendaShopIconoDotpngRoute
+  '/tienda/$shop/manifest.webmanifest': typeof TiendaShopManifestDotwebmanifestRoute
   '/tienda/$shop/': typeof TiendaShopIndexRoute
 }
 export interface FileRoutesByTo {
@@ -155,8 +185,12 @@ export interface FileRoutesByTo {
   '/cita/$token': typeof CitaTokenRoute
   '/eventos/panel': typeof EventosPanelRoute
   '/media/$name': typeof MediaNameRoute
+  '/pedido/$token': typeof PedidoTokenRoute
   '/eventos/tienda/$shop': typeof EventosTiendaShopRoute
   '/tienda/$shop/$product': typeof TiendaShopProductRoute
+  '/tienda/$shop/compartir.png': typeof TiendaShopCompartirDotpngRoute
+  '/tienda/$shop/icono.png': typeof TiendaShopIconoDotpngRoute
+  '/tienda/$shop/manifest.webmanifest': typeof TiendaShopManifestDotwebmanifestRoute
   '/tienda/$shop': typeof TiendaShopIndexRoute
 }
 export interface FileRoutesById {
@@ -176,8 +210,12 @@ export interface FileRoutesById {
   '/cita/$token': typeof CitaTokenRoute
   '/eventos/panel': typeof EventosPanelRoute
   '/media/$name': typeof MediaNameRoute
+  '/pedido/$token': typeof PedidoTokenRoute
   '/eventos/tienda/$shop': typeof EventosTiendaShopRoute
   '/tienda/$shop/$product': typeof TiendaShopProductRoute
+  '/tienda/$shop/compartir.png': typeof TiendaShopCompartirDotpngRoute
+  '/tienda/$shop/icono.png': typeof TiendaShopIconoDotpngRoute
+  '/tienda/$shop/manifest.webmanifest': typeof TiendaShopManifestDotwebmanifestRoute
   '/tienda/$shop/': typeof TiendaShopIndexRoute
 }
 export interface FileRouteTypes {
@@ -198,8 +236,12 @@ export interface FileRouteTypes {
     | '/cita/$token'
     | '/eventos/panel'
     | '/media/$name'
+    | '/pedido/$token'
     | '/eventos/tienda/$shop'
     | '/tienda/$shop/$product'
+    | '/tienda/$shop/compartir.png'
+    | '/tienda/$shop/icono.png'
+    | '/tienda/$shop/manifest.webmanifest'
     | '/tienda/$shop/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -218,8 +260,12 @@ export interface FileRouteTypes {
     | '/cita/$token'
     | '/eventos/panel'
     | '/media/$name'
+    | '/pedido/$token'
     | '/eventos/tienda/$shop'
     | '/tienda/$shop/$product'
+    | '/tienda/$shop/compartir.png'
+    | '/tienda/$shop/icono.png'
+    | '/tienda/$shop/manifest.webmanifest'
     | '/tienda/$shop'
   id:
     | '__root__'
@@ -238,8 +284,12 @@ export interface FileRouteTypes {
     | '/cita/$token'
     | '/eventos/panel'
     | '/media/$name'
+    | '/pedido/$token'
     | '/eventos/tienda/$shop'
     | '/tienda/$shop/$product'
+    | '/tienda/$shop/compartir.png'
+    | '/tienda/$shop/icono.png'
+    | '/tienda/$shop/manifest.webmanifest'
     | '/tienda/$shop/'
   fileRoutesById: FileRoutesById
 }
@@ -259,8 +309,12 @@ export interface RootRouteChildren {
   CitaTokenRoute: typeof CitaTokenRoute
   EventosPanelRoute: typeof EventosPanelRoute
   MediaNameRoute: typeof MediaNameRoute
+  PedidoTokenRoute: typeof PedidoTokenRoute
   EventosTiendaShopRoute: typeof EventosTiendaShopRoute
   TiendaShopProductRoute: typeof TiendaShopProductRoute
+  TiendaShopCompartirDotpngRoute: typeof TiendaShopCompartirDotpngRoute
+  TiendaShopIconoDotpngRoute: typeof TiendaShopIconoDotpngRoute
+  TiendaShopManifestDotwebmanifestRoute: typeof TiendaShopManifestDotwebmanifestRoute
   TiendaShopIndexRoute: typeof TiendaShopIndexRoute
 }
 
@@ -371,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MediaNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pedido/$token': {
+      id: '/pedido/$token'
+      path: '/pedido/$token'
+      fullPath: '/pedido/$token'
+      preLoaderRoute: typeof PedidoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/eventos/tienda/$shop': {
       id: '/eventos/tienda/$shop'
       path: '/eventos/tienda/$shop'
@@ -392,6 +453,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TiendaShopProductRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tienda/$shop/compartir.png': {
+      id: '/tienda/$shop/compartir.png'
+      path: '/tienda/$shop/compartir.png'
+      fullPath: '/tienda/$shop/compartir.png'
+      preLoaderRoute: typeof TiendaShopCompartirDotpngRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tienda/$shop/icono.png': {
+      id: '/tienda/$shop/icono.png'
+      path: '/tienda/$shop/icono.png'
+      fullPath: '/tienda/$shop/icono.png'
+      preLoaderRoute: typeof TiendaShopIconoDotpngRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tienda/$shop/manifest.webmanifest': {
+      id: '/tienda/$shop/manifest.webmanifest'
+      path: '/tienda/$shop/manifest.webmanifest'
+      fullPath: '/tienda/$shop/manifest.webmanifest'
+      preLoaderRoute: typeof TiendaShopManifestDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -411,8 +493,12 @@ const rootRouteChildren: RootRouteChildren = {
   CitaTokenRoute: CitaTokenRoute,
   EventosPanelRoute: EventosPanelRoute,
   MediaNameRoute: MediaNameRoute,
+  PedidoTokenRoute: PedidoTokenRoute,
   EventosTiendaShopRoute: EventosTiendaShopRoute,
   TiendaShopProductRoute: TiendaShopProductRoute,
+  TiendaShopCompartirDotpngRoute: TiendaShopCompartirDotpngRoute,
+  TiendaShopIconoDotpngRoute: TiendaShopIconoDotpngRoute,
+  TiendaShopManifestDotwebmanifestRoute: TiendaShopManifestDotwebmanifestRoute,
   TiendaShopIndexRoute: TiendaShopIndexRoute,
 }
 export const routeTree = rootRouteImport

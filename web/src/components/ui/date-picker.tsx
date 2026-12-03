@@ -49,7 +49,6 @@ export interface DatePickerProps {
   className?: string
   id?: string
   "aria-label"?: string
-  /** Optional custom trigger element rendered inside PopoverTrigger asChild. */
   trigger?: React.ReactNode
 }
 
@@ -172,10 +171,6 @@ function splitDateTime(val?: string): { date: string; time: string } {
   }
 }
 
-/**
- * Date + time picker built with shadcn DatePicker and Input[type=time].
- * Posts a combined "YYYY-MM-DDTHH:MM" value via a hidden input for native forms.
- */
 export function DateTimePicker({
   name,
   id,

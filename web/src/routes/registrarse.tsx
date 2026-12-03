@@ -8,12 +8,14 @@ import {
 } from "../AuthLayout";
 import { useShopSlugField, type ShopSlugStatus } from "../shopSlug";
 import { SHOP_TEMPLATES, type ShopTemplateKey } from "../templates";
+import { useFormGuard } from "../formGuard";
 import { useI18n } from "../i18n";
 import { cn } from "@/lib/utils";
 
-type Status = "enviado" | "ocupado" | "datos" | "servicio";
+type Status = "enviado" | "ocupado" | "datos" | "servicio" | "limite";
 
-const errorKeys: Record<Exclude<Status, "enviado">, "auth.signup.errTaken" | "auth.signup.errData" | "auth.login.errService"> = {
+const errorKeys: Record<Exclude<Status, "enviado">, "auth.signup.errTaken" | "auth.signup.errData" | "auth.login.errService" | "auth.errLimit"> = {
+  limite: "auth.errLimit",
   ocupado: "auth.signup.errTaken",
   datos: "auth.signup.errData",
   servicio: "auth.login.errService",
@@ -48,6 +50,8 @@ function Signup() {
   const [showErrors, setShowErrors] = useState(false);
   const [sending, setSending] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const elapsedRef = useRef<HTMLInputElement>(null);
+  const { honeypot, guard } = useFormGuard();
 
   if (estado === "enviado") {
     return (
@@ -84,7 +88,7 @@ function Signup() {
       <AuthLede>{step === 0 ? t("auth.signup.lede1") : t("auth.signup.lede2")}</AuthLede>
       {estado && <AuthAlert>{t(errorKeys[estado])}</AuthAlert>}
       <form
-        action="/auth" method="post" className="mt-2 grid gap-5" noValidate={step === 0}
+        action="/auth" method="post" className="relative mt-2 grid gap-5" noValidate={step === 0}
         onSubmit={(event) => {
           if (step === 0) {
             event.preventDefault();
@@ -96,10 +100,13 @@ function Signup() {
             if (!stepOneValid) setStep(0);
             return;
           }
+          if (elapsedRef.current) elapsedRef.current.value = String(guard().ms);
           setSending(true);
         }}
       >
         <input type="hidden" name="action" value="signup" />
+        <input type="hidden" name="elapsed" ref={elapsedRef} defaultValue="0" />
+        {honeypot}
         <input type="hidden" name="template" value={template} />
         <div className={cn("grid gap-5", step !== 0 && "hidden")}>
           <AuthField label={t("auth.signup.shopName")} htmlFor="shopName" error={showErrors ? nameError : null}>

@@ -7,7 +7,6 @@ import { useI18n } from "../i18n";
 export const Route = createFileRoute("/confirmar-acceso")({
   headers: () => ({
     "Cache-Control": "private, no-store",
-    // "no-referrer" would make the browser send Origin: null and /auth would reject the form.
     "Referrer-Policy": "same-origin",
   }),
   head: () => ({ meta: [{ title: "Confirmar acceso · Vitrina" }] }),
@@ -19,7 +18,6 @@ function ConfirmAccess() {
   const { t } = useI18n();
 
   function submitAccess(event: SubmitEvent<HTMLFormElement>) {
-    // The fragment stays out of HTTP requests until the user confirms.
     const token = event.currentTarget.elements.namedItem("token");
     if (token instanceof HTMLInputElement) token.value = window.location.hash.slice(1);
     setSending(true);

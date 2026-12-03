@@ -25,7 +25,6 @@ func startReminderWorker(ctx context.Context, db *gorm.DB, delivery *resendDeliv
 			log.Printf("Recordatorios de citas enviados: %d", sent)
 		}
 	}
-	// Small initial delay so startup stays snappy.
 	select {
 	case <-time.After(20 * time.Second):
 		run()

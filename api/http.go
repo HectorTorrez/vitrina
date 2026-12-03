@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// validationError is a message for the person who sent the request.
 type validationError string
 
 func (e validationError) Error() string { return string(e) }
@@ -64,7 +63,6 @@ func writeError(w http.ResponseWriter, err error) {
 	}
 }
 
-// authenticated runs next for the seller behind the request's session cookie, or answers 401.
 func authenticated(db *gorm.DB, next func(w http.ResponseWriter, r *http.Request, q *gorm.DB, account seller)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := db.WithContext(r.Context())

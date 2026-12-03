@@ -84,7 +84,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		return w
 	}
 
-	// 1. Configure delivery options and custom + preset payment methods
 	panelReq(&panelInput{
 		Action:   "editar-tienda",
 		ShopSlug: shopSlug,
@@ -118,7 +117,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		t.Fatalf("unexpected payment methods: %+v", s.PaymentMethods)
 	}
 
-	// 2. Create a product with tracked stock = 2 and option surcharge
 	stockTwo := 2
 	panelReq(&panelInput{
 		Action:   "crear-item",
@@ -134,7 +132,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		},
 	}, http.StatusNoContent)
 
-	// 3. Create coupons: active percent coupon IG10 and expired coupon OLD20
 	panelReq(&panelInput{
 		Action:   "crear-cupon",
 		ShopSlug: shopSlug,
@@ -146,7 +143,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		Coupon:   shopCoupon{Code: "OLD20", Kind: "fixed", Value: 500, ExpiresDate: "2020-01-01", Active: true},
 	}, http.StatusNoContent)
 
-	// Validate coupons
 	res := publicPost("/api/shops/"+shopSlug+"/coupons/validate", map[string]any{"code": "IG10", "subtotalCents": 3600}, http.StatusOK)
 	var couponRes struct {
 		Code          string `json:"code"`
@@ -158,23 +154,18 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 	if couponRes.Code != "IG10" || couponRes.DiscountCents != 360 {
 		t.Fatalf("unexpected coupon validation: %+v", couponRes)
 	}
-	// Expired coupon fails
 	publicPost("/api/shops/"+shopSlug+"/coupons/validate", map[string]any{"code": "OLD20", "subtotalCents": 3600}, http.StatusBadRequest)
-	// Below min order fails
 	publicPost("/api/shops/"+shopSlug+"/coupons/validate", map[string]any{"code": "IG10", "subtotalCents": 500}, http.StatusBadRequest)
 
-	// 4. Create an order exceeding stock -> 400
 	publicPost("/api/shops/"+shopSlug+"/orders", map[string]any{
 		"items": []map[string]any{{"slug": "taza", "quantity": 3}},
 	}, http.StatusBadRequest)
 
-	// Reject disallowed payment method -> 400
 	publicPost("/api/shops/"+shopSlug+"/orders", map[string]any{
 		"paymentMethod": "card",
 		"items":         []map[string]any{{"slug": "taza", "quantity": 1}},
 	}, http.StatusBadRequest)
 
-	// 5. Create valid order for 2x Taza Grande ($18 each = $36), IG10 (-$3.60), delivery (+$3.50) = $35.90 (3590 cents)
 	orderRes := publicPost("/api/shops/"+shopSlug+"/orders", map[string]any{
 		"customerName":    "Ana",
 		"customerPhone":   "+50370001111",
@@ -202,7 +193,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		t.Fatalf("unexpected created order: %+v", created)
 	}
 
-	// 6. Confirm order -> stock drops from 2 to 0 and available becomes false
 	panelReq(&panelInput{
 		Action:      "estado-pedido",
 		ShopSlug:    shopSlug,
@@ -218,7 +208,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		t.Fatalf("expected stock=0 available=false after confirm, got stock=%v available=%v", afterConfirm.Stock, afterConfirm.Available)
 	}
 
-	// 7. Cancel order -> stock restores to 2 and available becomes true
 	panelReq(&panelInput{
 		Action:      "estado-pedido",
 		ShopSlug:    shopSlug,
@@ -234,7 +223,6 @@ func TestOrdersCouponsDeliveryPaymentsAndStock(t *testing.T) {
 		t.Fatalf("expected stock=2 available=true after cancel, got stock=%v available=%v", afterCancel.Stock, afterCancel.Available)
 	}
 
-	// 8. Clear stock tracking (set Stock = nil) via editar-item
 	panelReq(&panelInput{
 		Action:   "editar-item",
 		ShopSlug: shopSlug,

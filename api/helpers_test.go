@@ -30,7 +30,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// fakeResend delivers sign-in emails to links as the token in their confirmation URL.
 func fakeResend(t *testing.T, links chan<- string, check func(r *http.Request, to []string)) *resendDelivery {
 	return &resendDelivery{
 		key: "test-key", from: "Vitrina <acceso@vitrina.example>", origin: url.URL{Scheme: "https", Host: "vitrina.example"},

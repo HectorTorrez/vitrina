@@ -23,7 +23,6 @@ const SAMPLE_CSV = [
   "\"Pastel de zanahoria\",product,28.00,,Pasteles,,5,\"Con cobertura de queso crema\",si,",
 ].join("\n");
 
-/** Minimal RFC 4180 CSV parser supporting UTF-8 BOM and comma or semicolon delimiters (Excel exports). */
 function parseCsvRows(rawText: string): string[][] {
   const text = rawText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const firstLine = text.split("\n")[0] ?? "";

@@ -31,7 +31,6 @@ function openStream(url: string, entry: SharedStream) {
         }
       }
     } catch {
-      // Ignore malformed payloads.
     }
   });
 }
@@ -72,7 +71,6 @@ function subscribeEventSource(url: string, onEventRef: { current: Listener }) {
   };
 }
 
-/** Subscribes to live server-sent updates for a public shop (blocked dates, hours, catalog, bookings, stock). */
 export function useShopRealtime(shop: string | undefined, onEvent: (event: LiveEvent) => void) {
   const callbackRef = useRef(onEvent);
   callbackRef.current = onEvent;
@@ -83,7 +81,6 @@ export function useShopRealtime(shop: string | undefined, onEvent: (event: LiveE
   }, [shop]);
 }
 
-/** Subscribes to live server-sent updates for all shops owned by the logged-in seller. */
 export function usePanelRealtime(onEvent: (event: LiveEvent) => void) {
   const callbackRef = useRef(onEvent);
   callbackRef.current = onEvent;

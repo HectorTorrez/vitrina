@@ -36,7 +36,6 @@ const (
 	maxGalleryPhotos   = 8
 )
 
-// validImageURL accepts an uploaded photo or a public HTTPS image.
 func validImageURL(raw string) bool {
 	if validMediaPath(raw) {
 		return true
@@ -136,7 +135,6 @@ func validatePanelItem(item *product) error {
 	return nil
 }
 
-// Booked services keep their history, so they can only be hidden.
 func deletePanelItem(db *gorm.DB, shopSlug, slug string) error {
 	if !validSlug(slug) {
 		return validationError("Indicá una ficha válida")

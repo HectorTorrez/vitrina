@@ -4,20 +4,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/mail"
 	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const (
@@ -43,331 +39,6 @@ func newManageToken() string {
 		panic(err)
 	}
 	return hex.EncodeToString(b[:])
-}
-
-func errOutsideHorizonFor(days int) error {
-	return validationError(fmt.Sprintf("Elegí una fecha dentro de los próximos %d días", days))
-}
-
-// validatedHours normalizes a weekly schedule: either empty (online booking off) or seven days.
-// Each open day supports up to 4 non-overlapping time blocks (split shifts) or legacy open/close.
-func validatedHours(hours []dayHours) ([]dayHours, error) {
-	if len(hours) == 0 {
-		return []dayHours{}, nil
-	}
-	if len(hours) != 7 {
-		return nil, validationError("Indicá el horario de los siete días")
-	}
-	open := false
-	result := make([]dayHours, 7)
-	for i, day := range hours {
-		rawBlocks := day.Blocks
-		if len(rawBlocks) == 0 {
-			o, c := strings.TrimSpace(day.Open), strings.TrimSpace(day.Close)
-			if o == "" && c == "" {
-				continue
-			}
-			rawBlocks = []timeBlock{{Open: o, Close: c}}
-		}
-		if len(rawBlocks) > maxBlocksPerDay {
-			return nil, validationError("Podés definir hasta 4 bloques horarios por día")
-		}
-		clean := make([]timeBlock, 0, len(rawBlocks))
-		for _, b := range rawBlocks {
-			b.Open, b.Close = strings.TrimSpace(b.Open), strings.TrimSpace(b.Close)
-			if b.Open == "" && b.Close == "" {
-				continue
-			}
-			if !clockPattern.MatchString(b.Open) || !clockPattern.MatchString(b.Close) || b.Open >= b.Close {
-				return nil, validationError("Cada día abierto necesita una hora de apertura anterior a la de cierre")
-			}
-			clean = append(clean, b)
-		}
-		if len(clean) == 0 {
-			continue
-		}
-		slices.SortFunc(clean, func(a, b timeBlock) int {
-			return strings.Compare(a.Open, b.Open)
-		})
-		for j := 1; j < len(clean); j++ {
-			if clean[j].Open < clean[j-1].Close {
-				return nil, validationError("Los bloques horarios de un mismo día no pueden superponerse")
-			}
-		}
-		entry := dayHours{
-			Open:  clean[0].Open,
-			Close: clean[len(clean)-1].Close,
-		}
-		if len(clean) > 1 {
-			entry.Blocks = clean
-		}
-		result[i], open = entry, true
-	}
-	if !open {
-		return []dayHours{}, nil
-	}
-	return result, nil
-}
-
-func openSlotsForSchedule(taken []reservation, hours []dayHours, buffer, leadTime, duration time.Duration, date time.Time, loc *time.Location, now time.Time) []time.Time {
-	if len(hours) != 7 {
-		return nil
-	}
-	blocks := hours[date.Weekday()].intervals()
-	if len(blocks) == 0 {
-		return nil
-	}
-	dateStr := date.Format(localDate)
-	at := func(clock string) time.Time {
-		t, _ := time.ParseInLocation(localMinute, dateStr+"T"+clock, loc)
-		return t
-	}
-	earliest := now.Add(leadTime)
-	var slots []time.Time
-	for _, b := range blocks {
-		opens, closes := at(b.Open), at(b.Close)
-		for start := opens; !start.Add(duration).After(closes); start = start.Add(slotStep) {
-			if start.Before(earliest) {
-				continue
-			}
-			end := start.Add(duration)
-			free := true
-			for _, r := range taken {
-				if r.StartsAt.Before(end.Add(buffer)) && r.EndsAt.Add(buffer).After(start) {
-					free = false
-					break
-				}
-			}
-			if free {
-				slots = append(slots, start)
-			}
-		}
-	}
-	return slots
-}
-
-func dayBounds(hours []dayHours, date time.Time, loc *time.Location) (time.Time, time.Time, bool) {
-	if len(hours) != 7 {
-		return time.Time{}, time.Time{}, false
-	}
-	blocks := hours[date.Weekday()].intervals()
-	if len(blocks) == 0 {
-		return time.Time{}, time.Time{}, false
-	}
-	dateStr := date.Format(localDate)
-	first, _ := time.ParseInLocation(localMinute, dateStr+"T"+blocks[0].Open, loc)
-	last, _ := time.ParseInLocation(localMinute, dateStr+"T"+blocks[len(blocks)-1].Close, loc)
-	return first, last, true
-}
-
-func staffHours(s shop, m staffMember) []dayHours {
-	if len(m.Hours) == 7 {
-		return m.Hours
-	}
-	return s.Hours
-}
-
-// openSlots lists the free start times for a service on a date, in the shop's time zone.
-// If staffID is empty and the shop has active specialists for the service, returns the union of free slots across all eligible specialists.
-func openSlots(db *gorm.DB, s shop, service product, date time.Time, now time.Time, staffID string, excludeBookingID uint) ([]time.Time, error) {
-	if len(s.Hours) != 7 {
-		return nil, nil
-	}
-	dateStr := date.Format(localDate)
-	if slices.Contains(s.BlockedDates, dateStr) {
-		return nil, nil
-	}
-	loc := s.location()
-	buf := s.bookingBuffer()
-	lead := s.bookingLeadTime()
-	duration := time.Duration(service.DurationMinutes) * time.Minute
-	eligible := s.activeStaffForService(service.Slug)
-
-	// Single-agenda mode (no active specialists configured for this service).
-	if len(eligible) == 0 {
-		if staffID != "" {
-			return nil, validationError("Elegí un especialista disponible")
-		}
-		opens, closes, ok := dayBounds(s.Hours, date, loc)
-		if !ok {
-			return nil, nil
-		}
-		var taken []reservation
-		q := db.Select("starts_at", "ends_at").
-			Where("shop_slug = ? AND cancelled_at IS NULL", s.Slug).
-			Where(clause.Lt{Column: "starts_at", Value: closes.Add(buf)}, clause.Gt{Column: "ends_at", Value: opens.Add(-buf)})
-		if excludeBookingID != 0 {
-			q = q.Where("id <> ?", excludeBookingID)
-		}
-		if err := q.Order("starts_at").Find(&taken).Error; err != nil {
-			return nil, err
-		}
-		return openSlotsForSchedule(taken, s.Hours, buf, lead, duration, date, loc, now), nil
-	}
-
-	// Specific specialist requested.
-	if staffID != "" {
-		var member staffMember
-		found := false
-		for _, m := range eligible {
-			if m.ID == staffID {
-				member, found = m, true
-				break
-			}
-		}
-		if !found {
-			return nil, validationError("Elegí un especialista disponible")
-		}
-		hrs := staffHours(s, member)
-		opens, closes, ok := dayBounds(hrs, date, loc)
-		if !ok {
-			return nil, nil
-		}
-		var taken []reservation
-		q := db.Select("starts_at", "ends_at").
-			Where("shop_slug = ? AND staff_id = ? AND cancelled_at IS NULL", s.Slug, member.ID).
-			Where(clause.Lt{Column: "starts_at", Value: closes.Add(buf)}, clause.Gt{Column: "ends_at", Value: opens.Add(-buf)})
-		if excludeBookingID != 0 {
-			q = q.Where("id <> ?", excludeBookingID)
-		}
-		if err := q.Order("starts_at").Find(&taken).Error; err != nil {
-			return nil, err
-		}
-		return openSlotsForSchedule(taken, hrs, buf, lead, duration, date, loc, now), nil
-	}
-
-	// Any available specialist: compute union across eligible staff.
-	var minOpen, maxClose time.Time
-	for _, m := range eligible {
-		o, c, ok := dayBounds(staffHours(s, m), date, loc)
-		if !ok {
-			continue
-		}
-		if minOpen.IsZero() || o.Before(minOpen) {
-			minOpen = o
-		}
-		if maxClose.IsZero() || c.After(maxClose) {
-			maxClose = c
-		}
-	}
-	if minOpen.IsZero() {
-		return nil, nil
-	}
-	var allTaken []reservation
-	q := db.Select("staff_id", "starts_at", "ends_at").
-		Where("shop_slug = ? AND cancelled_at IS NULL", s.Slug).
-		Where(clause.Lt{Column: "starts_at", Value: maxClose.Add(buf)}, clause.Gt{Column: "ends_at", Value: minOpen.Add(-buf)})
-	if excludeBookingID != 0 {
-		q = q.Where("id <> ?", excludeBookingID)
-	}
-	if err := q.Order("starts_at").Find(&allTaken).Error; err != nil {
-		return nil, err
-	}
-	byStaff := make(map[string][]reservation, len(eligible))
-	for _, r := range allTaken {
-		byStaff[r.StaffID] = append(byStaff[r.StaffID], r)
-	}
-	seen := make(map[int64]bool)
-	var union []time.Time
-	for _, m := range eligible {
-		for _, slot := range openSlotsForSchedule(byStaff[m.ID], staffHours(s, m), buf, lead, duration, date, loc, now) {
-			k := slot.Unix()
-			if !seen[k] {
-				seen[k] = true
-				union = append(union, slot)
-			}
-		}
-	}
-	slices.SortFunc(union, func(a, b time.Time) int {
-		return a.Compare(b)
-	})
-	return union, nil
-}
-
-// pickAvailableStaff verifies `start` is free and returns the assigned staffMember (empty if shop has no staff).
-func pickAvailableStaff(tx *gorm.DB, s shop, service product, start time.Time, preferredStaffID string, excludeBookingID uint, now time.Time) (staffMember, bool, error) {
-	eligible := s.activeStaffForService(service.Slug)
-	if len(eligible) == 0 {
-		if preferredStaffID != "" {
-			return staffMember{}, false, validationError("Elegí un especialista disponible")
-		}
-		slots, err := openSlots(tx, s, service, start, now, "", excludeBookingID)
-		if err != nil {
-			return staffMember{}, false, err
-		}
-		for _, slot := range slots {
-			if slot.Equal(start) {
-				return staffMember{}, true, nil
-			}
-		}
-		return staffMember{}, false, nil
-	}
-	if preferredStaffID != "" {
-		slots, err := openSlots(tx, s, service, start, now, preferredStaffID, excludeBookingID)
-		if err != nil {
-			return staffMember{}, false, err
-		}
-		for _, slot := range slots {
-			if slot.Equal(start) {
-				m, _ := s.findStaff(preferredStaffID)
-				return m, true, nil
-			}
-		}
-		return staffMember{}, false, nil
-	}
-	// Auto-assign: pick the available specialist with fewest bookings that day.
-	loc := s.location()
-	dayStart, _ := time.ParseInLocation(localDate, start.In(loc).Format(localDate), loc)
-	dayEnd := dayStart.AddDate(0, 0, 1)
-	var dayRows []reservation
-	q := tx.Select("staff_id").Where("shop_slug = ? AND cancelled_at IS NULL AND starts_at >= ? AND starts_at < ?", s.Slug, dayStart, dayEnd)
-	if excludeBookingID != 0 {
-		q = q.Where("id <> ?", excludeBookingID)
-	}
-	_ = q.Find(&dayRows).Error
-	counts := make(map[string]int, len(eligible))
-	for _, row := range dayRows {
-		counts[row.StaffID]++
-	}
-	var chosen staffMember
-	found := false
-	bestCount := -1
-	for _, m := range eligible {
-		slots, err := openSlots(tx, s, service, start, now, m.ID, excludeBookingID)
-		if err != nil {
-			return staffMember{}, false, err
-		}
-		ok := false
-		for _, slot := range slots {
-			if slot.Equal(start) {
-				ok = true
-				break
-			}
-		}
-		if ok && (!found || counts[m.ID] < bestCount) {
-			chosen, found, bestCount = m, true, counts[m.ID]
-		}
-	}
-	return chosen, found, nil
-}
-
-// bookableDate parses a shop-local date inside the booking horizon.
-func bookableDate(input string, now time.Time, loc *time.Location, horizonDays int) (time.Time, error) {
-	if loc == nil {
-		loc = shopZone
-	}
-	if horizonDays <= 0 {
-		horizonDays = bookingHorizonDays
-	}
-	date, err := time.ParseInLocation(localDate, input, loc)
-	if err != nil {
-		return date, errOutsideHorizonFor(horizonDays)
-	}
-	today, _ := time.ParseInLocation(localDate, now.In(loc).Format(localDate), loc)
-	if date.Before(today) || date.After(today.AddDate(0, 0, horizonDays)) {
-		return date, errOutsideHorizonFor(horizonDays)
-	}
-	return date, nil
 }
 
 func publicService(db *gorm.DB, shopSlug, serviceSlug string) (shop, product, error) {
@@ -440,6 +111,8 @@ type publicBookingDetail struct {
 	CanReschedule     bool          `json:"canReschedule"`
 	CancelNoticeHours int           `json:"cancelNoticeHours"`
 	HorizonDays       int           `json:"horizonDays"`
+	CanReview         bool          `json:"canReview"`
+	Review            *publicReview `json:"review"`
 }
 
 func bookPublic(db *gorm.DB, shopSlug string, input publicBookingInput, now time.Time) (reservation, product, shop, error) {
@@ -482,7 +155,6 @@ func bookPublic(db *gorm.DB, shopSlug string, input publicBookingInput, now time
 		if recent >= maxWebBookingsHour {
 			return validationError("La agenda recibió muchas reservas. Intentá de nuevo más tarde o escribí al negocio.")
 		}
-		// Older bookings stored local numbers without El Salvador's country code.
 		phones := []string{phone}
 		if len(phone) == 11 && strings.HasPrefix(phone, "503") {
 			phones = append(phones, phone[3:])
@@ -541,6 +213,10 @@ func loadPublicBookingByToken(db *gorm.DB, token string, now time.Time) (publicB
 	if dur <= 0 {
 		dur = int(r.EndsAt.Sub(r.StartsAt).Minutes())
 	}
+	review, err := findReview(db, "booking", r.ID)
+	if err != nil {
+		return detail, err
+	}
 	return publicBookingDetail{
 		Token:             token,
 		ShopSlug:          s.Slug,
@@ -566,6 +242,8 @@ func loadPublicBookingByToken(db *gorm.DB, token string, now time.Time) (publicB
 		CanReschedule:     canModify && service.Slug != "" && service.Available && !service.Hidden,
 		CancelNoticeHours: s.BookingConfig.CancelNoticeHours,
 		HorizonDays:       s.bookingHorizonDays(),
+		CanReview:         r.CancelledAt == nil && !r.EndsAt.After(now),
+		Review:            review,
 	}, nil
 }
 
@@ -688,7 +366,7 @@ func publicBookingRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelive
 		for _, slot := range slots {
 			list = append(list, slot.Format("15:04"))
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"slots": list})
+		writeJSON(w, http.StatusOK, map[string]any{"slots": list, "full": len(list) == 0 && dayIsOpen(s, service, date)})
 	})
 
 	notify := make(chan struct{}, 8)
@@ -808,190 +486,3 @@ func publicBookingRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelive
 		writeJSON(w, http.StatusOK, detail)
 	})
 }
-
-func resolveEmailLocale(s shop, fallback string) string {
-	if s.Locale == "en" || s.Locale == "es" {
-		return s.Locale
-	}
-	if fallback == "en" {
-		return "en"
-	}
-	return "es"
-}
-
-func bookingEmailContent(booking reservation, service product, s shop, panelURL, locale string) (subject, text string) {
-	locale = resolveEmailLocale(s, locale)
-	loc := s.location()
-	tz := s.Timezone
-	if tz == "" {
-		tz = "America/El_Salvador"
-	}
-	when := booking.StartsAt.In(loc).Format("02/01/2006 15:04")
-	staffName := s.staffName(booking.StaffID)
-	if locale == "en" {
-		subject = "New booking: " + service.Name + " · " + when
-		text = "New booking received from your online store.\n\n" +
-			"Service: " + service.Name + "\n"
-		if staffName != "" {
-			text += "Specialist: " + staffName + "\n"
-		}
-		text += "Date: " + when + " (" + tz + ")\n" +
-			"Customer: " + booking.Customer + "\n" +
-			"Phone: +" + booking.Phone + "\n"
-		if booking.Email != "" {
-			text += "Email: " + booking.Email + "\n"
-		}
-		if booking.Notes != "" {
-			text += "Notes: " + booking.Notes + "\n"
-		}
-		text += "\nReview or cancel it at " + panelURL
-		return subject, text
-	}
-	subject = "Nueva cita: " + service.Name + " · " + when
-	text = "Nueva cita reservada desde la tienda en línea.\n\n" +
-		"Servicio: " + service.Name + "\n"
-	if staffName != "" {
-		text += "Especialista: " + staffName + "\n"
-	}
-	text += "Fecha: " + when + " (" + tz + ")\n" +
-		"Cliente: " + booking.Customer + "\n" +
-		"Teléfono: +" + booking.Phone + "\n"
-	if booking.Email != "" {
-		text += "Correo: " + booking.Email + "\n"
-	}
-	if booking.Notes != "" {
-		text += "Notas: " + booking.Notes + "\n"
-	}
-	text += "\nRevisala o cancelala en " + panelURL
-	return subject, text
-}
-
-func customerBookingEmailContent(booking reservation, service product, s shop, manageURL, locale, kind string) (subject, text string) {
-	locale = resolveEmailLocale(s, locale)
-	loc := s.location()
-	tz := s.Timezone
-	if tz == "" {
-		tz = "America/El_Salvador"
-	}
-	when := booking.StartsAt.In(loc).Format("02/01/2006 15:04")
-	staffName := s.staffName(booking.StaffID)
-	svcName := service.Name
-	if svcName == "" {
-		svcName = booking.ServiceSlug
-	}
-	if locale == "en" {
-		switch kind {
-		case "cancelled":
-			subject = "Booking cancelled: " + svcName + " · " + s.Name
-			text = "Your appointment with " + s.Name + " has been cancelled.\n\n"
-		case "rescheduled":
-			subject = "Booking rescheduled: " + svcName + " · " + when
-			text = "Your appointment with " + s.Name + " has been rescheduled.\n\n"
-		default:
-			subject = "Booking confirmed: " + svcName + " · " + when
-			text = "Your appointment with " + s.Name + " is confirmed.\n\n"
-		}
-		text += "Service: " + svcName + "\n"
-		if staffName != "" {
-			text += "Specialist: " + staffName + "\n"
-		}
-		text += "Date: " + when + " (" + tz + ")\n"
-		if manageURL != "" && kind != "cancelled" {
-			text += "\nView, reschedule, or cancel your appointment:\n" + manageURL
-		}
-		return subject, text
-	}
-	switch kind {
-	case "cancelled":
-		subject = "Cita cancelada: " + svcName + " · " + s.Name
-		text = "Tu cita en " + s.Name + " ha sido cancelada.\n\n"
-	case "rescheduled":
-		subject = "Cita reprogramada: " + svcName + " · " + when
-		text = "Tu cita en " + s.Name + " ha sido reprogramada.\n\n"
-	default:
-		subject = "Cita confirmada: " + svcName + " · " + when
-		text = "Tu cita en " + s.Name + " está confirmada.\n\n"
-	}
-	text += "Servicio: " + svcName + "\n"
-	if staffName != "" {
-		text += "Especialista: " + staffName + "\n"
-	}
-	text += "Fecha: " + when + " (" + tz + ")\n"
-	if manageURL != "" && kind != "cancelled" {
-		text += "\nConsultá, reprogramá o cancelá tu cita aquí:\n" + manageURL
-	}
-	return subject, text
-}
-
-func manageBookingURL(delivery *resendDelivery, booking reservation) string {
-	if delivery == nil || booking.ManageToken == nil || *booking.ManageToken == "" {
-		return ""
-	}
-	u := delivery.origin
-	u.Path = "/cita/" + *booking.ManageToken
-	return u.String()
-}
-
-func notifyNewBooking(ctx context.Context, db *gorm.DB, delivery *resendDelivery, booking reservation, service product, s shop, locale string) error {
-	var emails []string
-	if err := db.WithContext(ctx).Model(&shopMembership{}).Where("shop_slug = ?", booking.ShopSlug).Pluck("seller_email", &emails).Error; err != nil {
-		return err
-	}
-	if len(emails) == 0 {
-		return nil
-	}
-	panel := delivery.origin
-	panel.Path = "/panel"
-	subject, text := bookingEmailContent(booking, service, s, panel.String(), locale)
-	return delivery.send(ctx, emails, subject, text, "vitrina-booking/"+booking.ShopSlug+"/"+strconv.FormatUint(uint64(booking.ID), 10))
-}
-
-func notifyCustomerBooking(ctx context.Context, delivery *resendDelivery, booking reservation, service product, s shop, locale, kind string) error {
-	if booking.Email == "" {
-		return nil
-	}
-	subject, text := customerBookingEmailContent(booking, service, s, manageBookingURL(delivery, booking), locale, kind)
-	key := fmt.Sprintf("vitrina-customer-booking/%s/%d/%s/%d", booking.ShopSlug, booking.ID, kind, booking.StartsAt.Unix())
-	return delivery.send(ctx, []string{booking.Email}, subject, text, key)
-}
-
-func notifyBookingChange(ctx context.Context, db *gorm.DB, delivery *resendDelivery, booking reservation, service product, s shop, locale, kind string) error {
-	var emails []string
-	if err := db.WithContext(ctx).Model(&shopMembership{}).Where("shop_slug = ?", booking.ShopSlug).Pluck("seller_email", &emails).Error; err != nil {
-		return err
-	}
-	if len(emails) == 0 {
-		return nil
-	}
-	locale = resolveEmailLocale(s, locale)
-	loc := s.location()
-	when := booking.StartsAt.In(loc).Format("02/01/2006 15:04")
-	svcName := service.Name
-	if svcName == "" {
-		svcName = booking.ServiceSlug
-	}
-	panel := delivery.origin
-	panel.Path = "/panel"
-	var subject, text string
-	if locale == "en" {
-		if kind == "cancelled" {
-			subject = "Booking cancelled by customer: " + svcName + " · " + when
-			text = booking.Customer + " cancelled their appointment for " + svcName + " (" + when + ").\n\nView agenda: " + panel.String()
-		} else {
-			subject = "Booking rescheduled by customer: " + svcName + " · " + when
-			text = booking.Customer + " rescheduled their appointment for " + svcName + " to " + when + ".\n\nView agenda: " + panel.String()
-		}
-	} else {
-		if kind == "cancelled" {
-			subject = "Cita cancelada por cliente: " + svcName + " · " + when
-			text = booking.Customer + " canceló su cita de " + svcName + " (" + when + ").\n\nVer agenda: " + panel.String()
-		} else {
-			subject = "Cita reprogramada por cliente: " + svcName + " · " + when
-			text = booking.Customer + " reprogramó su cita de " + svcName + " para el " + when + ".\n\nVer agenda: " + panel.String()
-		}
-	}
-	key := fmt.Sprintf("vitrina-booking-change/%s/%d/%s/%d", booking.ShopSlug, booking.ID, kind, time.Now().Unix()/60)
-	return delivery.send(ctx, emails, subject, text, key)
-}
-
-var _ = errors.Is

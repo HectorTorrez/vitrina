@@ -1,4 +1,3 @@
-// Production entry: serves the built client assets and hands everything else to TanStack Start.
 import { fileURLToPath } from "node:url";
 import { serve } from "srvx";
 import { staticMiddleware } from "srvx/static";
@@ -16,7 +15,7 @@ serve({
     (request, next) => {
       const { pathname } = new URL(request.url);
       if (pathname.startsWith("/assets/")) return assets(request, next);
-      if (pathname === "/favicon.png" || pathname === "/apple-touch-icon.png") return publicFiles(request, next);
+      if (pathname === "/favicon.png" || pathname === "/apple-touch-icon.png" || pathname === "/manifest.webmanifest") return publicFiles(request, next);
       if (pathname.startsWith("/obras/") || pathname.startsWith("/landing/")) return publicFiles(request, next);
       return next();
     },

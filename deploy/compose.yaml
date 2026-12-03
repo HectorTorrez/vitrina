@@ -1,4 +1,3 @@
-# Producción en un VPS: docker compose --env-file .env up -d --build
 name: vitrina-prod
 services:
   db:

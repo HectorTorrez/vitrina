@@ -40,11 +40,9 @@ function detectTrafficSource(shop: string): string {
           return detected;
         }
       } catch {
-        // Ignore invalid referrer URLs.
       }
     }
   } catch {
-    // Ignore sessionStorage errors in restricted contexts.
   }
   return "direct";
 }

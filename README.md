@@ -28,7 +28,7 @@ pnpm migrate
 
 La contraseña predeterminada es para desarrollo local. Podés exportar VITRINA_DB_PASSWORD antes de crear el volumen para elegir otra. Para usar una base externa, configurá DATABASE_URL y ejecutá dev:api y dev:web por separado.
 
-Para importar el catálogo SQLite previo en un volumen vacío, ejecutá `docker compose up -d --wait db` y `sh scripts/dev-api.sh init vitrina.db` antes del primer `pnpm dev`.
+Para importar un catálogo SQLite de la versión anterior en un volumen vacío, ejecutá `docker compose up -d --wait db` y `sh scripts/dev-api.sh init <archivo.db>` antes del primer `pnpm dev`.
 
 La portada es una página de presentación de Vitrina con las tiendas que ya publicaron al menos una ficha. Sus botones llevan a `/registrarse`. Las fotos de la portada están en `web/public/landing`. Con `VITRINA_HOME_SHOP=<enlace>` en el servidor web, abre directamente esa tienda. La tienda de servicios está en /tienda/luna-unas. La API escucha en 127.0.0.1:8080. El servidor de TanStack Start admite VITRINA_API_URL para elegir otra dirección. Cada tienda tiene una agenda, y cada ficha tiene un enlace compartible.
 
@@ -138,6 +138,26 @@ Copiá periódicamente esa carpeta fuera del VPS. Para restaurar, ejecutá `depl
 
 La API acepta `VITRINA_API_ADDR` para elegir la dirección de escucha (por defecto `127.0.0.1:8080`) y expone `GET /api/health`. El servidor web de producción (`pnpm --filter vitrina-web start`) usa `HOST` y `PORT`.
 
+## Pedidos, opiniones y avisos
+
+- Cada pedido tiene una página propia en `/pedido/<token>` con su estado (recibido, confirmado, entregado o cancelado). El carrito muestra el enlace al enviarlo, lo agrega al mensaje de WhatsApp y recuerda los últimos cinco pedidos del visitante en ese navegador.
+- Las opiniones son verificadas: el cliente puede calificar de 1 a 5 estrellas desde `/cita/<token>` cuando la cita terminó y desde `/pedido/<token>` cuando el pedido está entregado. Se publican con el nombre y la inicial del apellido, y se pueden editar durante 60 días. En `/panel`, la sección Opiniones permite ocultar cada una.
+- Con el correo configurado, la ficha de un producto agotado o no disponible ofrece "Avisarme", y el calendario ofrece lo mismo cuando un día con horario de atención no tiene horarios libres. La API revisa la lista cada dos minutos y escribe una sola vez a cada persona. El panel muestra cuántas personas esperan por ficha.
+
+## Fotos y vista previa
+
+- Las fotos subidas se sirven en anchos fijos con `/media/<foto>?w=<ancho>` (160, 320, 480, 640, 960, 1280 o 1600). La API crea cada tamaño la primera vez, aplica la orientación EXIF, quita los metadatos y lo guarda en `uploads/variants`. Al subir una foto se preparan los tamaños 320, 640 y 1280. Los GIF se sirven sin cambios para conservar la animación. La carpeta `variants` se puede borrar: se vuelve a generar.
+- Cuando una tienda o ficha no tiene foto, la vista previa al compartir usa una tarjeta de 1200×630 generada con el nombre, el logo y los colores de la tienda (`/tienda/<enlace>/compartir.png`).
+- Cada tienda tiene su manifiesto (`/tienda/<enlace>/manifest.webmanifest`) y su ícono (`/tienda/<enlace>/icono.png`), así los clientes pueden agregarla a la pantalla de inicio del teléfono. El panel usa `/manifest.webmanifest`.
+
+## Protección contra bots
+
+Los formularios de registro, ingreso, reservas, pedidos, opiniones y avisos incluyen un campo trampa oculto y miden cuánto tardó el envío. El servidor web rechaza los envíos que llenan el campo o llegan demasiado rápido, y limita los intentos por hora de cada dirección IP (por ejemplo, cinco registros y diez reservas). Los límites están en `web/src/botGuard.ts` y se guardan en memoria, así que se reinician con el servidor web. La dirección se toma del último valor de `X-Forwarded-For`, que Caddy reemplaza por la dirección real del cliente.
+
 ## Verificación
 
-En web, ejecutá pnpm build y pnpm check. En api, las pruebas de concurrencia, autenticación y administración usan TEST_DATABASE_URL para conectar con una base PostgreSQL de prueba inicializada mediante el comando init.
+En web, ejecutá `pnpm build`, `pnpm check` y `pnpm test` (pruebas unitarias con Vitest de carrito, cupones, horarios, imágenes, límites contra bots y contraste de los temas).
+
+Las pruebas de navegador (`pnpm test:e2e`, con Playwright) recorren una compra, una reserva, la lista de espera y la instalación de la tienda, y revisan la accesibilidad (WCAG 2.1 AA) con axe. Necesitan PostgreSQL activo; arrancan `pnpm dev` o reutilizan el que ya está corriendo, y antes de empezar reinician la tienda `prueba-e2e` con `sh scripts/dev-api.sh preparar-e2e`. La primera vez, instalá el navegador con `pnpm --filter vitrina-web exec playwright install chromium`. Para probar otro servidor, definí `E2E_BASE_URL`.
+
+En api, las pruebas de concurrencia, autenticación y administración usan TEST_DATABASE_URL para conectar con una base PostgreSQL de prueba inicializada mediante el comando init. Sin esa variable, esas pruebas se omiten.

@@ -316,7 +316,6 @@ function DayCalendarView({
   const today = shopToday(0, shop.timezone);
   const blocked = shop.blockedDates?.includes(date);
 
-  // Determine visible hour range from shop hours & bookings.
   let startHour = 8;
   let endHour = 20;
   for (const d of shop.hours) {

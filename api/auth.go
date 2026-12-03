@@ -41,7 +41,6 @@ type sellerLoginLink struct {
 	ExpiresAt   time.Time `gorm:"not null"`
 }
 
-// shopSignup holds the shop a new seller asked for until they confirm their email.
 type shopSignup struct {
 	SellerEmail string    `gorm:"primaryKey"`
 	Seller      seller    `gorm:"foreignKey:SellerEmail;references:Email;constraint:OnDelete:CASCADE"`
@@ -63,7 +62,6 @@ func migrateAuth(db *gorm.DB) error {
 		if err := tx.AutoMigrate(&seller{}, &sellerLoginLink{}, &sellerSession{}, &shopMembership{}, &shopSignup{}); err != nil {
 			return err
 		}
-		// Allow email-only accounts in databases initialized with password credentials.
 		for _, column := range []string{"salt", "hash"} {
 			if tx.Migrator().HasColumn("sellers", column) {
 				if err := tx.Exec("ALTER TABLE sellers ALTER COLUMN " + column + " DROP NOT NULL").Error; err != nil {
@@ -88,8 +86,6 @@ func tokenHash(token string) string {
 
 func authRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelivery) {
 	sendSlots := make(chan struct{}, 2)
-	// sendLink emails a sign-in link to email after prepare runs in the same transaction.
-	// Unknown and throttled addresses get the same 202 response without an email.
 	sendLink := func(w http.ResponseWriter, r *http.Request, email string, prepare func(tx *gorm.DB) error) {
 		if delivery == nil {
 			http.Error(w, "El acceso por correo todavía no está configurado", http.StatusServiceUnavailable)
@@ -158,7 +154,6 @@ func authRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelivery) {
 		sendLink(w, r, email, nil)
 	})
 
-	// Self-service sign-up: the shop is created only when the seller opens the emailed link.
 	mux.HandleFunc("POST /api/auth/signup", func(w http.ResponseWriter, r *http.Request) {
 		var input struct{ Email, ShopName, ShopSlug, Template string }
 		if !readJSON(w, r, &input, 8192) {
@@ -263,8 +258,6 @@ func authRoutes(mux *http.ServeMux, db *gorm.DB, delivery *resendDelivery) {
 	})
 }
 
-// openSignupShop creates the shop a seller signed up for, once they prove they own the email.
-// Sellers who already manage a shop, or whose link was taken meanwhile, just sign in.
 func openSignupShop(tx *gorm.DB, email string, now time.Time) error {
 	var pending shopSignup
 	result := tx.Clauses(clause.Returning{}).Where("seller_email = ?", email).Delete(&pending)

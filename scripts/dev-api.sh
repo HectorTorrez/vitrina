@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../api"
-# Variables locales (Resend, etc.) desde .env en la raíz, si existe.
 if [ -f ../.env ]; then
   set -a
   . ../.env

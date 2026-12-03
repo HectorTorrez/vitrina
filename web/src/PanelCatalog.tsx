@@ -22,6 +22,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { mediaVariant } from "./media";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "product" | "service" | "hidden";
@@ -179,7 +180,7 @@ export function PanelCatalog({ shop }: { shop: PanelShop }) {
                 )}
                 <button type="button" onClick={() => setEditing(item.slug)} className="flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-4">
                   {item.imageUrl
-                    ? <img src={item.imageUrl} alt="" referrerPolicy="no-referrer" className={cn("size-14 shrink-0 rounded-xl object-cover", item.hidden && "opacity-50")} />
+                    ? <img src={mediaVariant(item.imageUrl, 160)} alt="" referrerPolicy="no-referrer" className={cn("size-14 shrink-0 rounded-xl object-cover", item.hidden && "opacity-50")} />
                     : <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><ImageIcon className="size-5" /></span>}
                   <span className="grid min-w-0 flex-1 gap-1">
                     <span className="flex items-baseline justify-between gap-2">

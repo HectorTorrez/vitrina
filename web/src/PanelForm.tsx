@@ -183,7 +183,6 @@ export function AffixInput({ prefix, suffix, className, inputClassName, ...props
   );
 }
 
-/** Radix Select that still posts its value with the form (via `name`). */
 export function FormSelect({ id, options, placeholder, className, ...props }: ComponentProps<typeof Select> & {
   id?: string;
   placeholder?: string;
